@@ -398,7 +398,7 @@
                 if (comp instanceof CompItem && comp.selectedLayers.length > 0) {
                     r = Math.max(1, Math.ceil(comp.selectedLayers.length / c));
                 }
-            } catch (e) {}
+            } catch {}
         }
         r = Math.max(1, Math.min(10, r));
         return [c, r];
@@ -466,7 +466,7 @@
             var mn = "";
             try {
                 mn = String(l.matchName || "");
-            } catch (e) {}
+            } catch {}
             if (
                 !l.hasVideo ||
                 mn.indexOf("Camera") >= 0 ||
@@ -498,11 +498,11 @@
             var b = null;
             try {
                 b = layer.sourceRectAtTime(t, false);
-            } catch (e) {}
+            } catch {}
             if (!b || !(b.width > 0) || !(b.height > 0)) {
                 try {
                     b = { left: 0, top: 0, width: layer.width, height: layer.height };
-                } catch (e2) {}
+                } catch {}
             }
             if (!b || !(b.width > 0) || !(b.height > 0)) {
                 noSize.push(layer.name);
@@ -629,7 +629,7 @@
                 tr.position.setValue([cx, cy, pz]);
                 tr.scale.setValue([sx, sy, sz]);
                 placed++;
-            } catch (err) {
+            } catch {
                 failed.push(ly.name);
             }
         }
