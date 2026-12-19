@@ -24,9 +24,9 @@
 
     // A number field that changes when you drag it left or right, or when you double-click
     // it and type a value. Drag right to increase, drag left to decrease, hold Shift for
-    // 10x steps. `perPixel` is the change per pixel of drag. Returns an object with get()
-    // and set(v).
-    function dragField(parent, name, value, min, max, perPixel, width, height) {
+    // 10x steps. `perPixel` is the change per pixel of drag. `onChange(v)` runs when the
+    // value changes. Returns an object with get() and set(v).
+    function dragField(parent, name, value, min, max, perPixel, width, height, onChange) {
         var state = {
             value: value,
             min: min,
@@ -59,7 +59,13 @@
         function commitEdit() {
             var s = String(edit.text).replace(/^\s+|\s+$/g, "");
             var v = parseFloat(s);
-            if (s !== "" && isFinite(v)) state.value = clamp(v);
+            if (s !== "" && isFinite(v)) {
+                var nv = clamp(v);
+                if (nv !== state.value) {
+                    state.value = nv;
+                    if (onChange) onChange(state.value);
+                }
+            }
             edit.visible = false;
             field.visible = true;
             if (ui.layout) ui.layout.layout(true);
@@ -95,7 +101,10 @@
             if (!state.dragging) return;
             var k = state.perPixel * (e.shiftKey ? 10 : 1);
             var v = clamp(state.v0 + (e.clientX - state.x0) * k);
-            if (v !== state.value) state.value = v;
+            if (v !== state.value) {
+                state.value = v;
+                if (onChange) onChange(state.value);
+            }
         });
         field.addEventListener("mouseup", function (e) {
             if (e.button === 0) state.dragging = false;
@@ -123,13 +132,13 @@
     }
 
     // A label and a drag field on one row.
-    function dragRow(parent, label, name, value, min, max, perPixel) {
+    function dragRow(parent, label, name, value, min, max, perPixel, onChange) {
         var row = parent.add("group");
         row.orientation = "row";
         row.alignChildren = ["left", "center"];
         var lbl = row.add("statictext", undefined, label);
         lbl.preferredSize.width = LABEL_WIDTH;
-        return dragField(row, name, value, min, max, perPixel, 56, 22);
+        return dragField(row, name, value, min, max, perPixel, 56, 22, onChange);
     }
 
     // Grid size: a preview grid with the columns field on top and the rows field on the
@@ -225,8 +234,81 @@
     customGroup.orientation = "column";
     customGroup.alignChildren = ["fill", "top"];
     customGroup.spacing = 6;
-    var customWField = dragRow(customGroup, "Custom W (px):", "customW", 320, 1, 8192, 1);
-    var customHField = dragRow(customGroup, "Custom H (px):", "customH", 180, 1, 8192, 1);
+
+    // Aspect ratio lock for the Custom W and H fields. It starts locked at the default
+    // 256 × 256 (ratio 1:1). While locked, a change to one field sets the other field to keep
+    // the W:H ratio that was there when you pressed Lock ratio.
+    var lockState = { on: true, hover: false, ratio: 1 };
+    var customWField;
+    var customHField;
+    function onCustomWChange(v) {
+        if (lockState.on) customHField.set(Math.round(v / lockState.ratio));
+    }
+    function onCustomHChange(v) {
+        if (lockState.on) customWField.set(Math.round(v * lockState.ratio));
+    }
+    customWField = dragRow(
+        customGroup,
+        "Custom W (px):",
+        "customW",
+        256,
+        1,
+        8192,
+        1,
+        onCustomWChange
+    );
+    customHField = dragRow(
+        customGroup,
+        "Custom H (px):",
+        "customH",
+        256,
+        1,
+        8192,
+        1,
+        onCustomHChange
+    );
+
+    var lockRow = customGroup.add("group");
+    lockRow.orientation = "row";
+    lockRow.alignChildren = ["left", "center"];
+    var lockLabel = lockRow.add("statictext", undefined, "Aspect:");
+    lockLabel.preferredSize.width = LABEL_WIDTH;
+    var lockButton = lockRow.add("group", undefined, undefined, { name: "lockRatio" });
+    lockButton.preferredSize = [96, 24];
+    lockButton.helpTip =
+        "Keep the Custom W to H ratio when you change one of the two fields. Press again to unlock.";
+    lockButton.onDraw = function () {
+        var g = this.graphics;
+        var w = this.size.width;
+        var h = this.size.height;
+        var active = lockState.on;
+        var alpha = active ? 0.85 : lockState.hover ? 0.32 : 0.18;
+        var brush = g.newBrush(g.BrushType.SOLID_COLOR, [0.4, 0.62, 1.0, alpha]);
+        var line = g.newPen(g.PenType.SOLID_COLOR, [0.4, 0.62, 1.0, 1.0], 1.0);
+        var textPen = g.newPen(
+            g.PenType.SOLID_COLOR,
+            active ? [1, 1, 1, 1] : [0.4, 0.62, 1.0, 1.0],
+            1.0
+        );
+        g.newPath();
+        g.rectPath(0.5, 0.5, w - 1, h - 1);
+        g.fillPath(brush);
+        g.strokePath(line);
+        var txt = active ? "Locked" : "Lock ratio";
+        var font = ScriptUI.newFont("dialog", "REGULAR", 12);
+        var dim = g.measureString(txt, font);
+        g.drawString(txt, textPen, (w - dim.width) / 2, (h - dim.height) / 2);
+    };
+    lockButton.addEventListener("click", function () {
+        lockState.on = !lockState.on;
+        if (lockState.on) lockState.ratio = customWField.get() / customHField.get();
+    });
+    lockButton.addEventListener("mouseover", function () {
+        lockState.hover = true;
+    });
+    lockButton.addEventListener("mouseout", function () {
+        lockState.hover = false;
+    });
 
     // The custom width and height rows show only when Size is "Custom".
     function updateCustomFields() {

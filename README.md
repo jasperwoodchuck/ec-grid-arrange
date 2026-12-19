@@ -39,6 +39,8 @@ effectcraft-cli script "Grid Arrange.jsx" project.ecproj
         - _Original_ (default): each clip keeps its own size (100% scale). Every cell is as large as the largest selected clip.
         - _Custom_: every cell is the width and height in **Custom W (px)** and **Custom H (px)** (1 to 8192), and each clip is scaled to those dimensions. The clip's shape can change. These two fields show only when **Size** is _Custom_; they stay hidden for the other sizes.
 
+            The defaults are 256 × 256 with the ratio locked. The **Aspect:** row has a **Lock ratio** button. Press it to lock the W to H ratio that the two fields have at that moment. While locked, the button shows **Locked** and is highlighted, and a change to one field sets the other field to keep the ratio. This works for drag and for typed values. Press the button again to unlock. The lock keeps its state when you switch to another size and back.
+
 4. Press **Arrange in Grid**.
 
 The grid is always **centred in the composition**, both vertically and horizontally. Its size is `columns × cell width + gap × (columns − 1)` wide and `rows × cell height + gap × (rows − 1)` high. In _Fit_ and _Stretched_ the grid fits inside the frame; in _Original_ and _Custom_ it is centred even if it is smaller than the frame. If it is larger than the frame, the status area says so. The gap is the space between cells: when a clip fills its cell, the visible space between clips is exactly the gap.
