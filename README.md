@@ -1,38 +1,56 @@
-# EffectCraft ScriptUI panel template
+# Grid Arrange — an EffectCraft panel
 
-A starting point for an EffectCraft ScriptUI panel. The panel sets the opacity of the selected
-layers to a slider value. It saves the slider value with `app.settings`.
+A ScriptUI panel for EffectCraft that lays out the selected clips in a centred grid (X columns by Y rows) with a controllable gap and clip size.
 
-## Files
+> Why a script and not a `.wasm` effect plug-in: an EffectCraft effect plug-in only changes the pixels of **one** layer. Choosing several clips and moving them is a job for the scripting API (Scripts and ScriptUI panels), which can read the selection and set each layer's transform. This panel is therefore installed in the `Scripts/ScriptUI Panels` folder, not in `Plug-ins`.
 
-- `Plugin Template.jsx` — the panel. Copy it, rename it, then change the title, the controls, and
-  the action in `applyBtn.onClick`.
+## Install
 
-## Install and run
+**In the app:** File ▸ Scripts ▸ Install ScriptUI Panel… and pick `Grid Arrange.jsx`. Then open it from Window ▸ Grid Arrange.jsx. It docks like any panel and reopens at the next launch.
 
-1. In EffectCraft, choose **File ▸ Scripts ▸ Install ScriptUI Panel…** and pick `Plugin Template.jsx`.
-2. Open it with **Window ▸ Plugin Template.jsx**. It docks as a tab like the built-in panels.
-3. Select some layers in a composition and click **Apply to Selection**.
+**By hand:** copy `Grid Arrange.jsx` into `Scripts/ScriptUI Panels/` in the settings folder:
 
-To run the same file as a floating palette, use **File ▸ Scripts ▸ Run Script File…** instead.
+| System                                   | Settings folder                                           |
+| ---------------------------------------- | --------------------------------------------------------- |
+| macOS                                    | `~/Library/Application Support/EffectCraft`               |
+| Windows                                  | `%APPDATA%\EffectCraft`                                   |
+| Linux                                    | `$XDG_CONFIG_HOME/effectcraft` or `~/.config/effectcraft` |
+| Portable (`portable.txt` beside the app) | `EffectCraftData` beside the app                          |
 
-You can also copy the file into `Scripts/ScriptUI Panels/` in the settings folder yourself.
-For a group of panels, make a subfolder there; the Window menu shows it as a submenu.
+To run it once without installing, use File ▸ Scripts ▸ Run Script File… (opens as a floating palette) or the CLI:
 
-## Notes
+```sh
+effectcraft-cli script "Grid Arrange.jsx" project.ecproj
+```
 
-- The script uses ES5 only (`var`, `function`), as ExtendScript does.
-- Every project edit goes in one undo group: `app.beginUndoGroup(...)` and
-  `app.endUndoGroup()` inside `finally`.
-- Each control has a `name`. Automation tools and scripts use it as
-  `scriptui.<window>.<name>`.
-- The comments at the bottom of `Plugin Template.jsx` show checkbox, dropdown list, text field,
-  and panel controls.
-- More about ScriptUI panels is in EffectCraft's `docs/plugins.md`.
+## Use
 
-## License
+1. Open a composition.
+2. Select the clips (footage, solids, text, shapes or precomps) that you want to arrange.
+3. Set:
+    - **Columns (X)** — number of cells per row (at least 1).
+    - **Rows (Y, 0 = auto)** — number of rows. Set `0` to use as many rows as needed: `ceil(layers / columns)`.
+    - **Gap (px)** — space between the cells. This is the only spacing control.
+    - **Size** — how the cells and the clips are sized:
+        - _Fit_ (default): all clips keep their own shape and share one scale. The grid (cells as large as the largest clip) is scaled to fit inside the composition. With clips of the same size, the visible gap between them is exactly **Gap** on both axes. If the clips have different shapes, each clip is centred in its cell, so it can have extra space on one axis.
+        - _Stretched_: the grid fills the whole composition, and each clip is stretched to fill its cell (the clip's shape can change).
+        - _Original_: each clip keeps its own size (100% scale). Every cell is as large as the largest selected clip.
+        - _Custom_: every cell is the width and height you type in **Custom W (px)** and **Custom H (px)**, and each clip is scaled to those dimensions. The clip's shape can change.
+4. Press **Arrange in Grid**.
 
-This project is dual licensed under MIT OR Apache-2.0, at your option:
+The grid is always **centred in the composition**, both vertically and horizontally. Its size is `columns × cell width + gap × (columns − 1)` wide and `rows × cell height + gap × (rows − 1)` high. In _Fit_ and _Stretched_ the grid fits inside the frame; in _Original_ and _Custom_ it is centred even if it is smaller than the frame. If it is larger than the frame, the status line says so. The gap is the space between cells: when a clip fills its cell, the visible space between clips is exactly the gap.
 
-- MIT license ([LICENSE-MIT](LICENSE-MIT))
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+## Order and other rules
+
+- Cells fill **row by row**, left to right, top to bottom.
+- Layer order follows the timeline: the **topmost selected layer** goes to the first cell (top left).
+- Cameras, lights and nulls are skipped and counted in the status line.
+- If the selected layers are more than `Columns × Rows`, nothing changes and the status line asks you to raise Rows or set Rows to 0.
+- Rotation, opacity, audio and keyframes are not changed. If a layer's Anchor Point, Position or Scale already has keyframes, the panel skips that layer (a message names it), because those properties need keyframe edits.
+- The whole layout is **one undo step**: Edit ▸ Undo (Ctrl/Cmd+Z).
+
+## Limits
+
+- Layer parenting is not touched. A parented layer moves with its parent, so its grid position may differ from the cell centre.
+- Non-square pixel aspect ratios are not compensated.
+- The panel reads text and shape bounds at the composition's current time. If the text or shape animates, it centres the bounds of that frame.
