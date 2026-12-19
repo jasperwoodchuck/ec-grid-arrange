@@ -35,7 +35,7 @@ effectcraft-cli script "Grid Arrange.jsx" project.ecproj
         - _Fit_ (default): all clips keep their own shape and share one scale. The grid (cells as large as the largest clip) is scaled to fit inside the composition. With clips of the same size, the visible gap between them is exactly **Gap** on both axes. If the clips have different shapes, each clip is centred in its cell, so it can have extra space on one axis.
         - _Stretched_: the grid fills the whole composition, and each clip is stretched to fill its cell (the clip's shape can change).
         - _Original_: each clip keeps its own size (100% scale). Every cell is as large as the largest selected clip.
-        - _Custom_: every cell is the width and height you type in **Custom W (px)** and **Custom H (px)**, and each clip is scaled to those dimensions. The clip's shape can change.
+        - _Custom_: every cell is the width and height you type in **Custom W (px)** and **Custom H (px)**, and each clip is scaled to those dimensions. The clip's shape can change. These two fields show only when **Size** is _Custom_; they stay hidden for the other sizes.
 4. Press **Arrange in Grid**.
 
 The grid is always **centred in the composition**, both vertically and horizontally. Its size is `columns × cell width + gap × (columns − 1)` wide and `rows × cell height + gap × (rows − 1)` high. In _Fit_ and _Stretched_ the grid fits inside the frame; in _Original_ and _Custom_ it is centred even if it is smaller than the frame. If it is larger than the frame, the status line says so. The gap is the space between cells: when a clip fills its cell, the visible space between clips is exactly the gap.

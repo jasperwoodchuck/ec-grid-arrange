@@ -22,8 +22,8 @@
 
     var LABEL_WIDTH = 104;
 
-    function numberRow(label, value, name) {
-        var row = ui.add("group");
+    function numberRow(parent, label, value, name) {
+        var row = parent.add("group");
         row.orientation = "row";
         row.alignChildren = ["left", "center"];
         var lbl = row.add("statictext", undefined, label);
@@ -33,9 +33,9 @@
         return box;
     }
 
-    var colsField = numberRow("Columns (X):", "3", "cols");
-    var rowsField = numberRow("Rows (Y, 0 = auto):", "2", "rows");
-    var gapField = numberRow("Gap (px):", "20", "gap");
+    var colsField = numberRow(ui, "Columns (X):", "3", "cols");
+    var rowsField = numberRow(ui, "Rows (Y, 0 = auto):", "2", "rows");
+    var gapField = numberRow(ui, "Gap (px):", "20", "gap");
 
     var fitRow = ui.add("group");
     fitRow.orientation = "row";
@@ -50,8 +50,24 @@
     );
     fitField.selection = 0;
 
-    var customWField = numberRow("Custom W (px):", "320", "customW");
-    var customHField = numberRow("Custom H (px):", "180", "customH");
+    var customGroup = ui.add("group", undefined, undefined, { name: "custom" });
+    customGroup.orientation = "column";
+    customGroup.alignChildren = ["fill", "top"];
+    customGroup.spacing = 6;
+    var customWField = numberRow(customGroup, "Custom W (px):", "320", "customW");
+    var customHField = numberRow(customGroup, "Custom H (px):", "180", "customH");
+
+    // The custom width and height rows show only when Size is "Custom".
+    function updateCustomFields() {
+        var sel = fitField.selection;
+        var isCustom = !!sel && Number(sel.index) === 3;
+        if (customGroup.visible !== isCustom) {
+            customGroup.visible = isCustom;
+            if (ui.layout) ui.layout.layout(true);
+        }
+    }
+    fitField.onChange = updateCustomFields;
+    updateCustomFields();
 
     var applyButton = ui.add("button", undefined, "Arrange in Grid", { name: "apply" });
 
