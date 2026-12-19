@@ -201,13 +201,23 @@
 
     var applyButton = ui.add("button", undefined, "Arrange in Grid", { name: "apply" });
 
-    var status = ui.add(
-        "statictext",
-        undefined,
-        "Select clips in a composition, then press Arrange in Grid.",
-        { name: "status" }
-    );
-    status.characters = 46;
+    // The status line has a fixed size, so a longer message never changes the panel width.
+    // It holds up to two short lines.
+    var STATUS_W = 420;
+    var STATUS_H = 34;
+    var status = ui.add("statictext", undefined, "Select clips, then press Arrange in Grid.", {
+        name: "status"
+    });
+    status.preferredSize = [STATUS_W, STATUS_H];
+
+    function setStatus(line1, line2) {
+        status.text = line2 ? line1 + "\n" + line2 : line1;
+    }
+
+    function clipText(s, max) {
+        s = String(s);
+        return s.length > max ? s.substring(0, max - 3) + "..." : s;
+    }
 
     // Cell counts for the preview: columns 1 to 12, rows 1 to 10. Rows 0 (auto) shows the
     // rows that the current selection needs, or 2 when nothing is selected.
@@ -258,12 +268,12 @@
     function arrange() {
         var comp = app.project.activeItem;
         if (!(comp instanceof CompItem)) {
-            status.text = "Open a composition first.";
+            setStatus("Open a composition first.");
             return;
         }
         var selected = comp.selectedLayers;
         if (!selected || selected.length === 0) {
-            status.text = "Select the clips to arrange first.";
+            setStatus("Select the clips to arrange first.");
             return;
         }
 
@@ -303,7 +313,7 @@
             layers.push(l);
         }
         if (layers.length === 0) {
-            status.text = "Select clips, text, shapes or solids (not cameras, lights or nulls).";
+            setStatus("Select clips, text, shapes or solids.");
             return;
         }
 
@@ -329,26 +339,22 @@
                 } catch (e2) {}
             }
             if (!b || !(b.width > 0) || !(b.height > 0)) {
-                problems.push(layer.name + ": no size");
+                problems.push(layer.name);
                 continue;
             }
             items.push({ layer: layer, rect: b });
         }
         if (items.length === 0) {
-            status.text = "The selected layers have no size to arrange.";
+            setStatus("The selected layers have no size to arrange.");
             return;
         }
 
         var rows = rowsIn === 0 ? Math.ceil(items.length / cols) : rowsIn;
         if (cols * rows < items.length) {
-            status.text =
-                "Layers (" +
-                items.length +
-                ") do not fit in " +
-                cols +
-                " × " +
-                rows +
-                " cells. Raise Rows, or set Rows to 0.";
+            setStatus(
+                items.length + " layer(s) do not fit in " + cols + " × " + rows + " cells.",
+                "Raise Rows, or set Rows to 0."
+            );
             return;
         }
 
@@ -387,7 +393,7 @@
             ch = customH;
         }
         if (!(cw > 0) || !(ch > 0)) {
-            status.text = "The gap is too large for this composition and grid size.";
+            setStatus("The gap is too large for this grid.");
             return;
         }
 
@@ -436,32 +442,33 @@
                 tr.scale.setValue([sx, sy, sz]);
                 placed++;
             } catch (err) {
-                problems.push(ly.name + ": " + err);
+                problems.push(ly.name);
             }
         }
         app.endUndoGroup();
 
         var modeNames = ["Fit", "Stretched", "Original", "Custom"];
-        var sizeText = mode === 3 ? "Custom " + customW + " × " + customH + " px" : modeNames[mode];
-        var msg =
+        var sizeText = mode === 3 ? "Custom " + customW + "×" + customH + " px" : modeNames[mode];
+        var line1 =
             "Placed " +
             placed +
-            " of " +
+            "/" +
             items.length +
-            " layer(s) in a " +
+            ": " +
             cols +
             " × " +
             rows +
-            " grid, gap " +
+            ", gap " +
             gap +
-            " px, size " +
+            " px, " +
             sizeText +
             ".";
+        var notes = [];
         if (gridW > W + 0.001 || gridH > H + 0.001)
-            msg += " The grid is larger than the composition.";
-        if (skipped > 0) msg += " Skipped " + skipped + " non-video layer(s).";
-        if (problems.length > 0) msg += " Problems: " + problems.join("; ");
-        status.text = msg;
+            notes.push("Grid is larger than the composition.");
+        if (skipped > 0) notes.push("Skipped " + skipped + " non-video layer(s).");
+        if (problems.length > 0) notes.push("Not placed: " + problems.join(", ") + ".");
+        setStatus(line1, notes.length > 0 ? clipText(notes.join(" "), 58) : "");
     }
 
     applyButton.onClick = arrange;
