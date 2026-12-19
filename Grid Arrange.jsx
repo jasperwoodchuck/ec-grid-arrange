@@ -240,22 +240,68 @@
 
     var applyButton = ui.add("button", undefined, "Arrange in Grid", { name: "apply" });
 
-    // The status line has a fixed size, so a longer message never changes the panel width.
-    // It holds up to two short lines.
+    // Status area at the bottom: fixed size, so a longer message never changes the panel
+    // width. It shows one short line on a coloured background: blue for hints, green for
+    // success, amber for warnings and red for errors. The height fits one line of text.
     var STATUS_W = 420;
-    var STATUS_H = 34;
-    var status = ui.add("statictext", undefined, "Select clips, then press Arrange in Grid.", {
-        name: "status"
-    });
+    var STATUS_H = 22;
+    var STATUS_MAX_CHARS = 60;
+    var STATUS_STYLES = {
+        info: {
+            bg: [0.4, 0.62, 1.0, 0.18],
+            border: [0.4, 0.62, 1.0, 0.8],
+            text: [0.4, 0.62, 1.0, 1.0]
+        },
+        success: {
+            bg: [0.16, 0.52, 0.3, 0.9],
+            border: [0.25, 0.75, 0.45, 1.0],
+            text: [1, 1, 1, 1]
+        },
+        warning: {
+            bg: [0.8, 0.58, 0.1, 0.92],
+            border: [1.0, 0.8, 0.3, 1.0],
+            text: [0.12, 0.08, 0, 1]
+        },
+        error: {
+            bg: [0.68, 0.18, 0.18, 0.94],
+            border: [1.0, 0.45, 0.45, 1.0],
+            text: [1, 1, 1, 1]
+        }
+    };
+    var statusState = { level: "info", text: "Select clips, then press Arrange in Grid." };
+    var status = ui.add("group", undefined, undefined, { name: "status" });
     status.preferredSize = [STATUS_W, STATUS_H];
-
-    function setStatus(line1, line2) {
-        status.text = line2 ? line1 + "\n" + line2 : line1;
-    }
+    status.onDraw = function () {
+        var g = this.graphics;
+        var w = this.size.width;
+        var h = this.size.height;
+        var style = STATUS_STYLES[statusState.level] || STATUS_STYLES.info;
+        var brush = g.newBrush(g.BrushType.SOLID_COLOR, style.bg);
+        var linePen = g.newPen(g.PenType.SOLID_COLOR, style.border, 1.0);
+        var textPen = g.newPen(g.PenType.SOLID_COLOR, style.text, 1.0);
+        g.newPath();
+        g.rectPath(0.5, 0.5, w - 1, h - 1);
+        g.fillPath(brush);
+        g.strokePath(linePen);
+        // One line, vertically centred in the box.
+        var font = ScriptUI.newFont("dialog", "REGULAR", 12);
+        var dim = g.measureString(statusState.text, font);
+        g.drawString(statusState.text, textPen, 8, (h - dim.height) / 2);
+    };
 
     function clipText(s, max) {
         s = String(s);
         return s.length > max ? s.substring(0, max - 3) + "..." : s;
+    }
+
+    function setStatus(level, parts) {
+        statusState.level = level;
+        var text = "";
+        for (var i = 0; i < parts.length; i++) {
+            if (!parts[i]) continue;
+            text += (text ? " " : "") + parts[i];
+        }
+        statusState.text = clipText(text, STATUS_MAX_CHARS);
     }
 
     // Cell counts for the preview: columns 1 to 12, rows 1 to 10. Rows 0 (auto) shows the
@@ -307,12 +353,12 @@
     function arrange() {
         var comp = app.project.activeItem;
         if (!(comp instanceof CompItem)) {
-            setStatus("Open a composition first.");
+            setStatus("error", ["Open a composition first."]);
             return;
         }
         var selected = comp.selectedLayers;
         if (!selected || selected.length === 0) {
-            setStatus("Select the clips to arrange first.");
+            setStatus("warning", ["Select the clips to arrange first."]);
             return;
         }
 
@@ -351,7 +397,7 @@
             layers.push(l);
         }
         if (layers.length === 0) {
-            setStatus("Select clips, text, shapes or solids.");
+            setStatus("error", ["Only cameras, lights or nulls selected. Select clips."]);
             return;
         }
 
@@ -361,7 +407,7 @@
         });
 
         var t = comp.time;
-        var problems = [];
+        var noSize = [];
         var items = [];
         for (var j = 0; j < layers.length; j++) {
             var layer = layers[j];
@@ -377,22 +423,37 @@
                 } catch (e2) {}
             }
             if (!b || !(b.width > 0) || !(b.height > 0)) {
-                problems.push(layer.name);
+                noSize.push(layer.name);
                 continue;
             }
             items.push({ layer: layer, rect: b });
         }
         if (items.length === 0) {
-            setStatus("The selected layers have no size to arrange.");
+            setStatus("error", ["The selected layers have no size to arrange."]);
             return;
         }
 
         var rows = rowsIn === 0 ? Math.ceil(items.length / cols) : rowsIn;
+        if (rowsIn === 0 && rows > 20) {
+            setStatus("error", [
+                items.length +
+                    " layers need " +
+                    rows +
+                    " rows at " +
+                    cols +
+                    " column(s); max is 20."
+            ]);
+            return;
+        }
         if (cols * rows < items.length) {
-            setStatus(
-                items.length + " layer(s) do not fit in " + cols + " × " + rows + " cells.",
-                "Raise Rows, or set Rows to 0."
-            );
+            setStatus("error", [
+                items.length +
+                    " layers do not fit in " +
+                    cols +
+                    " × " +
+                    rows +
+                    " cells. Raise Rows."
+            ]);
             return;
         }
 
@@ -431,7 +492,7 @@
             ch = customH;
         }
         if (!(cw > 0) || !(ch > 0)) {
-            setStatus("The gap is too large for this grid.");
+            setStatus("error", ["The gap is too large for this grid. Lower Gap."]);
             return;
         }
 
@@ -442,6 +503,8 @@
         var y0 = (H - gridH) / 2;
 
         var placed = 0;
+        var keyframed = [];
+        var failed = [];
         app.beginUndoGroup("Arrange in Grid");
         for (var k = 0; k < items.length; k++) {
             var item = items[k];
@@ -469,6 +532,11 @@
 
             try {
                 var tr = ly.transform;
+                // Keyframed transform properties cannot be set without changing the animation.
+                if (tr.anchorPoint.numKeys > 0 || tr.position.numKeys > 0 || tr.scale.numKeys > 0) {
+                    keyframed.push(ly.name);
+                    continue;
+                }
                 var anchor = tr.anchorPoint.value;
                 var pos = tr.position.value;
                 var scale = tr.scale.value;
@@ -480,13 +548,13 @@
                 tr.scale.setValue([sx, sy, sz]);
                 placed++;
             } catch (err) {
-                problems.push(ly.name);
+                failed.push(ly.name);
             }
         }
         app.endUndoGroup();
 
         var modeNames = ["Fit", "Stretched", "Original", "Custom"];
-        var sizeText = mode === 3 ? "Custom " + customW + "×" + customH + " px" : modeNames[mode];
+        var sizeText = mode === 3 ? "Custom " + customW + "×" + customH : modeNames[mode];
         var line1 =
             "Placed " +
             placed +
@@ -498,15 +566,28 @@
             rows +
             ", gap " +
             gap +
-            " px, " +
+            ", " +
             sizeText +
             ".";
         var notes = [];
-        if (gridW > W + 0.001 || gridH > H + 0.001)
-            notes.push("Grid is larger than the composition.");
-        if (skipped > 0) notes.push("Skipped " + skipped + " non-video layer(s).");
-        if (problems.length > 0) notes.push("Not placed: " + problems.join(", ") + ".");
-        setStatus(line1, notes.length > 0 ? clipText(notes.join(" "), 58) : "");
+        if (gridW > W + 0.001 || gridH > H + 0.001) notes.push("Grid larger than comp.");
+        if (skipped > 0) notes.push("Skipped " + skipped + " non-video.");
+        if (noSize.length > 0) notes.push("No size: " + noSize.join(", ") + ".");
+        if (keyframed.length > 0) notes.push("Keyframed, skipped: " + keyframed.join(", ") + ".");
+        if (failed.length > 0) notes.push("Could not place: " + failed.join(", ") + ".");
+        var level;
+        var parts;
+        if (placed === 0) {
+            level = "error";
+            parts = ["No layers placed."].concat(notes);
+        } else if (notes.length > 0) {
+            level = "warning";
+            parts = [line1].concat(notes);
+        } else {
+            level = "success";
+            parts = [line1];
+        }
+        setStatus(level, parts);
     }
 
     applyButton.onClick = arrange;

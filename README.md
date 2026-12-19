@@ -41,14 +41,43 @@ effectcraft-cli script "Grid Arrange.jsx" project.ecproj
 
 4. Press **Arrange in Grid**.
 
-The grid is always **centred in the composition**, both vertically and horizontally. Its size is `columns × cell width + gap × (columns − 1)` wide and `rows × cell height + gap × (rows − 1)` high. In _Fit_ and _Stretched_ the grid fits inside the frame; in _Original_ and _Custom_ it is centred even if it is smaller than the frame. If it is larger than the frame, the status line says so. The gap is the space between cells: when a clip fills its cell, the visible space between clips is exactly the gap.
+The grid is always **centred in the composition**, both vertically and horizontally. Its size is `columns × cell width + gap × (columns − 1)` wide and `rows × cell height + gap × (rows − 1)` high. In _Fit_ and _Stretched_ the grid fits inside the frame; in _Original_ and _Custom_ it is centred even if it is smaller than the frame. If it is larger than the frame, the status area says so. The gap is the space between cells: when a clip fills its cell, the visible space between clips is exactly the gap.
+
+## Status area
+
+The status area is at the bottom of the panel, under the button. It has a fixed size and shows **one line** of text, so the panel width and height never change when the message changes. Its background shows the kind of message:
+
+- **Blue** — hint or start message.
+- **Green** — all clips were placed and there is nothing to note.
+- **Amber** — warning: the grid was made, but with notes (for example, the grid is larger than the composition, or some layers were skipped).
+- **Red** — error: nothing was changed.
+
+Error messages (red, one line):
+
+- `Open a composition first.`
+- `Only cameras, lights or nulls selected. Select clips.` — the selection has no video layers.
+- `The selected layers have no size to arrange.`
+- `N layers need R rows at C column(s); max is 20.` — with Rows set to 0 (auto), the needed rows are more than 20. Raise Columns or select fewer layers.
+- `N layers do not fit in C × R cells. Raise Rows.` — the selection is more than Columns × Rows. Set Rows to 0 to use as many rows as needed.
+- `The gap is too large for this grid. Lower Gap.` — the cells would have no size.
+- `No layers placed.` — all selected layers were skipped. Notes follow on the same line.
+
+Warning messages (amber) show the result on the same line, then the notes:
+
+- `Grid larger than comp.`
+- `Skipped N non-video.`
+- `No size: names.`
+- `Keyframed, skipped: names.`
+- `Could not place: names.`
+
+If the whole text is longer than one line, it ends with `...`. Messages longer than that are rare. `Select the clips to arrange first.` shows in amber when nothing is selected.
 
 ## Order and other rules
 
 - Cells fill **row by row**, left to right, top to bottom.
 - Layer order follows the timeline: the **topmost selected layer** goes to the first cell (top left).
-- Cameras, lights and nulls are skipped and counted in the status line.
-- If the selected layers are more than `Columns × Rows`, nothing changes and the status line asks you to raise Rows or set Rows to 0.
+- Cameras, lights and nulls are skipped and counted in the status area.
+- If the selected layers are more than `Columns × Rows`, nothing changes and an error in the status area asks you to raise Rows or set Rows to 0.
 - Rotation, opacity, audio and keyframes are not changed. If a layer's Anchor Point, Position or Scale already has keyframes, the panel skips that layer (a message names it), because those properties need keyframe edits.
 - The whole layout is **one undo step**: Edit ▸ Undo (Ctrl/Cmd+Z).
 
