@@ -27,9 +27,9 @@ effectcraft-cli script "Grid Arrange.jsx" project.ecproj
 
 1. Open a composition.
 2. Select the clips (footage, solids, text, shapes or precomps) that you want to arrange.
-3. Set:
+3. Set the grid size in the grid area. **Columns (X)** is above the preview grid and **Rows (Y)** is on its right side. The square preview paints square cells, one for each column and row, centred in the square. A small `(0 = auto)` note sits under the rows field.
     - **Columns (X)** — number of cells per row (at least 1).
-    - **Rows (Y, 0 = auto)** — number of rows. Set `0` to use as many rows as needed: `ceil(layers / columns)`.
+    - **Rows (Y)** — number of rows. Set `0` to use as many rows as needed: `ceil(layers / columns)`.
     - **Gap (px)** — space between the cells. This is the only spacing control.
     - **Size** — how the cells and the clips are sized:
         - _Fit_ (default): all clips keep their own shape and share one scale. The grid (cells as large as the largest clip) is scaled to fit inside the composition. With clips of the same size, the visible gap between them is exactly **Gap** on both axes. If the clips have different shapes, each clip is centred in its cell, so it can have extra space on one axis.

@@ -33,8 +33,41 @@
         return box;
     }
 
-    var colsField = numberRow(ui, "Columns (X):", "3", "cols");
-    var rowsField = numberRow(ui, "Rows (Y, 0 = auto):", "2", "rows");
+    // Grid size: a preview grid with the columns field on top and the rows field on the
+    // right side.
+    var PREVIEW_W = 100;
+    var PREVIEW_H = 100;
+
+    var sizeRow = ui.add("group");
+    sizeRow.orientation = "row";
+    sizeRow.alignChildren = ["center", "center"];
+    sizeRow.spacing = 10;
+
+    var gridCol = sizeRow.add("group");
+    gridCol.orientation = "column";
+    gridCol.alignChildren = ["center", "top"];
+    gridCol.spacing = 4;
+
+    var colsRow = gridCol.add("group");
+    colsRow.orientation = "row";
+    colsRow.alignChildren = ["left", "center"];
+    colsRow.spacing = 4;
+    colsRow.add("statictext", undefined, "Columns (X):");
+    var colsField = colsRow.add("edittext", undefined, "3", { name: "cols" });
+    colsField.characters = 4;
+
+    var preview = gridCol.add("group", undefined, undefined, { name: "preview" });
+    preview.preferredSize = [PREVIEW_W, PREVIEW_H];
+
+    var rowsCol = sizeRow.add("group");
+    rowsCol.orientation = "column";
+    rowsCol.alignChildren = ["left", "top"];
+    rowsCol.spacing = 4;
+    rowsCol.add("statictext", undefined, "Rows (Y):");
+    var rowsField = rowsCol.add("edittext", undefined, "2", { name: "rows" });
+    rowsField.characters = 4;
+    rowsCol.add("statictext", undefined, "(0 = auto)");
+
     var gapField = numberRow(ui, "Gap (px):", "20", "gap");
 
     var fitRow = ui.add("group");
@@ -82,6 +115,55 @@
     function textOf(field) {
         return String(field.text).replace(/^\s+|\s+$/g, "");
     }
+
+    // Cell counts for the preview: columns 1 to 12, rows 1 to 10. Rows 0 (auto) shows the
+    // rows that the current selection needs, or 2 when nothing is selected.
+    function previewCounts() {
+        var c = parseInt(textOf(colsField), 10);
+        if (!(c >= 1)) c = 1;
+        if (c > 12) c = 12;
+        var r = parseInt(textOf(rowsField), 10);
+        if (isNaN(r) || r < 0) r = 2;
+        if (r === 0) {
+            r = 2;
+            try {
+                var comp = app.project.activeItem;
+                if (comp instanceof CompItem && comp.selectedLayers.length > 0) {
+                    r = Math.max(1, Math.ceil(comp.selectedLayers.length / c));
+                }
+            } catch (e) {}
+        }
+        if (r > 10) r = 10;
+        return [c, r];
+    }
+
+    // Paint the preview: square cells centred in the square preview, one for each column
+    // and row. Every cell is the largest square that lets all columns and rows fit.
+    function drawPreview() {
+        var counts = previewCounts();
+        var cols = counts[0];
+        var rows = counts[1];
+        var g = this.graphics;
+        var gap = 5;
+        var w = this.size.width;
+        var h = this.size.height;
+        var cell = Math.min((w - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows);
+        var gridW = cols * cell + gap * (cols - 1);
+        var gridH = rows * cell + gap * (rows - 1);
+        var x0 = (w - gridW) / 2;
+        var y0 = (h - gridH) / 2;
+        var pen = g.newPen(g.PenType.SOLID_COLOR, [0.4, 0.62, 1.0, 1.0], 1.2);
+        var brush = g.newBrush(g.BrushType.SOLID_COLOR, [0.4, 0.62, 1.0, 0.35]);
+        for (var r = 0; r < rows; r++) {
+            for (var c = 0; c < cols; c++) {
+                g.newPath();
+                g.rectPath(x0 + c * (cell + gap), y0 + r * (cell + gap), cell, cell);
+                g.fillPath(brush);
+                g.strokePath(pen);
+            }
+        }
+    }
+    preview.onDraw = drawPreview;
 
     function parseNumber(field, what, min, integer) {
         var s = textOf(field);
