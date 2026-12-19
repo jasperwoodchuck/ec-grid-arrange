@@ -22,15 +22,114 @@
 
     var LABEL_WIDTH = 104;
 
-    function numberRow(parent, label, value, name) {
+    // A number field that changes when you drag it left or right, or when you double-click
+    // it and type a value. Drag right to increase, drag left to decrease, hold Shift for
+    // 10x steps. `perPixel` is the change per pixel of drag. Returns an object with get()
+    // and set(v).
+    function dragField(parent, name, value, min, max, perPixel, width, height) {
+        var state = {
+            value: value,
+            min: min,
+            max: max,
+            perPixel: perPixel,
+            dragging: false,
+            x0: 0,
+            v0: 0,
+            hover: false
+        };
+        var field = parent.add("group", undefined, undefined, { name: name });
+        field.preferredSize = [width, height];
+        field.helpTip =
+            "Drag left or right to change. Double-click to type a value. Hold Shift for 10x steps.";
+        function clamp(v) {
+            v = Math.round(v);
+            if (v < state.min) v = state.min;
+            if (v > state.max) v = state.max;
+            return v;
+        }
+        // Double-click: swap the drawn box for a text field with the current value.
+        function enterEdit() {
+            state.dragging = false;
+            edit.text = String(state.value);
+            field.visible = false;
+            edit.visible = true;
+            if (ui.layout) ui.layout.layout(true);
+        }
+        // Enter or click away: keep the typed number (rounded and clamped), then swap back.
+        function commitEdit() {
+            var s = String(edit.text).replace(/^\s+|\s+$/g, "");
+            var v = parseFloat(s);
+            if (s !== "" && isFinite(v)) state.value = clamp(v);
+            edit.visible = false;
+            field.visible = true;
+            if (ui.layout) ui.layout.layout(true);
+        }
+        field.onDraw = function () {
+            var g = this.graphics;
+            var w = this.size.width;
+            var h = this.size.height;
+            var fillAlpha = state.dragging ? 0.5 : state.hover ? 0.32 : 0.18;
+            var fill = g.newBrush(g.BrushType.SOLID_COLOR, [0.4, 0.62, 1.0, fillAlpha]);
+            var pen = g.newPen(g.PenType.SOLID_COLOR, [0.4, 0.62, 1.0, 1.0], 1.0);
+            g.newPath();
+            g.rectPath(0.5, 0.5, w - 1, h - 1);
+            g.fillPath(fill);
+            g.strokePath(pen);
+            var txt = String(state.value);
+            var font = ScriptUI.newFont("dialog", "REGULAR", 12);
+            var dim = g.measureString(txt, font);
+            g.drawString(txt, pen, (w - dim.width) / 2, (h - dim.height) / 2);
+        };
+        field.addEventListener("mousedown", function (e) {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            if (e.detail >= 2) {
+                enterEdit();
+                return;
+            }
+            state.dragging = true;
+            state.x0 = e.clientX;
+            state.v0 = state.value;
+        });
+        field.addEventListener("mousemove", function (e) {
+            if (!state.dragging) return;
+            var k = state.perPixel * (e.shiftKey ? 10 : 1);
+            var v = clamp(state.v0 + (e.clientX - state.x0) * k);
+            if (v !== state.value) state.value = v;
+        });
+        field.addEventListener("mouseup", function (e) {
+            if (e.button === 0) state.dragging = false;
+        });
+        field.addEventListener("mouseover", function () {
+            state.hover = true;
+        });
+        field.addEventListener("mouseout", function () {
+            state.hover = false;
+        });
+        // The text field used while editing. It stays hidden until a double-click.
+        var edit = parent.add("edittext", undefined, "", { name: name + "_edit" });
+        edit.preferredSize = [width, height];
+        edit.visible = false;
+        edit.helpTip = "Type a value, then press Enter or click away.";
+        edit.onChange = commitEdit;
+        return {
+            get: function () {
+                return state.value;
+            },
+            set: function (v) {
+                state.value = clamp(v);
+            }
+        };
+    }
+
+    // A label and a drag field on one row.
+    function dragRow(parent, label, name, value, min, max, perPixel) {
         var row = parent.add("group");
         row.orientation = "row";
         row.alignChildren = ["left", "center"];
         var lbl = row.add("statictext", undefined, label);
         lbl.preferredSize.width = LABEL_WIDTH;
-        var box = row.add("edittext", undefined, value, { name: name });
-        box.characters = 6;
-        return box;
+        return dragField(row, name, value, min, max, perPixel, 56, 22);
     }
 
     // Grid size: a preview grid with the columns field on top and the rows field on the
@@ -53,8 +152,7 @@
     colsRow.alignChildren = ["left", "center"];
     colsRow.spacing = 4;
     colsRow.add("statictext", undefined, "Columns (X):");
-    var colsField = colsRow.add("edittext", undefined, "3", { name: "cols" });
-    colsField.characters = 4;
+    var colsField = dragField(colsRow, "cols", 3, 1, 20, 0.125, 44, 22);
 
     var preview = gridCol.add("group", undefined, undefined, { name: "preview" });
     preview.preferredSize = [PREVIEW_W, PREVIEW_H];
@@ -64,11 +162,10 @@
     rowsCol.alignChildren = ["left", "top"];
     rowsCol.spacing = 4;
     rowsCol.add("statictext", undefined, "Rows (Y):");
-    var rowsField = rowsCol.add("edittext", undefined, "2", { name: "rows" });
-    rowsField.characters = 4;
+    var rowsField = dragField(rowsCol, "rows", 2, 0, 20, 0.125, 44, 22);
     rowsCol.add("statictext", undefined, "(0 = auto)");
 
-    var gapField = numberRow(ui, "Gap (px):", "20", "gap");
+    var gapField = dragRow(ui, "Gap (px):", "gap", 20, 0, 1000, 0.5);
 
     var fitRow = ui.add("group");
     fitRow.orientation = "row";
@@ -87,8 +184,8 @@
     customGroup.orientation = "column";
     customGroup.alignChildren = ["fill", "top"];
     customGroup.spacing = 6;
-    var customWField = numberRow(customGroup, "Custom W (px):", "320", "customW");
-    var customHField = numberRow(customGroup, "Custom H (px):", "180", "customH");
+    var customWField = dragRow(customGroup, "Custom W (px):", "customW", 320, 1, 8192, 1);
+    var customHField = dragRow(customGroup, "Custom H (px):", "customH", 180, 1, 8192, 1);
 
     // The custom width and height rows show only when Size is "Custom".
     function updateCustomFields() {
@@ -112,18 +209,11 @@
     );
     status.characters = 46;
 
-    function textOf(field) {
-        return String(field.text).replace(/^\s+|\s+$/g, "");
-    }
-
     // Cell counts for the preview: columns 1 to 12, rows 1 to 10. Rows 0 (auto) shows the
     // rows that the current selection needs, or 2 when nothing is selected.
     function previewCounts() {
-        var c = parseInt(textOf(colsField), 10);
-        if (!(c >= 1)) c = 1;
-        if (c > 12) c = 12;
-        var r = parseInt(textOf(rowsField), 10);
-        if (isNaN(r) || r < 0) r = 2;
+        var c = Math.max(1, Math.min(12, colsField.get()));
+        var r = rowsField.get();
         if (r === 0) {
             r = 2;
             try {
@@ -133,7 +223,7 @@
                 }
             } catch (e) {}
         }
-        if (r > 10) r = 10;
+        r = Math.max(1, Math.min(10, r));
         return [c, r];
     }
 
@@ -165,24 +255,6 @@
     }
     preview.onDraw = drawPreview;
 
-    function parseNumber(field, what, min, integer) {
-        var s = textOf(field);
-        var v = parseFloat(s);
-        if (s === "" || isNaN(v) || !isFinite(v)) {
-            status.text = what + " must be a number.";
-            return null;
-        }
-        if (integer && Math.floor(v) !== v) {
-            status.text = what + " must be a whole number.";
-            return null;
-        }
-        if (v < min) {
-            status.text = what + " must be at least " + min + ".";
-            return null;
-        }
-        return v;
-    }
-
     function arrange() {
         var comp = app.project.activeItem;
         if (!(comp instanceof CompItem)) {
@@ -195,23 +267,18 @@
             return;
         }
 
-        var cols = parseNumber(colsField, "Columns", 1, true);
-        if (cols === null) return;
-        var rowsIn = parseNumber(rowsField, "Rows", 0, true);
-        if (rowsIn === null) return;
-        var gap = parseNumber(gapField, "Gap", 0, false);
-        if (gap === null) return;
+        var cols = colsField.get();
+        var rowsIn = rowsField.get();
+        var gap = gapField.get();
 
         // 0 = Fit, 1 = Stretched, 2 = Original, 3 = Custom.
         var sel = fitField.selection;
-        var mode = sel ? Number(sel.index) : 0;
+        var mode = sel ? sel.index : 0;
         var customW = 0;
         var customH = 0;
         if (mode === 3) {
-            customW = parseNumber(customWField, "Custom width", 1, false);
-            if (customW === null) return;
-            customH = parseNumber(customHField, "Custom height", 1, false);
-            if (customH === null) return;
+            customW = customWField.get();
+            customH = customHField.get();
         }
 
         // Keep video layers only (clips, solids, text, shapes, precomps). Skip cameras, lights

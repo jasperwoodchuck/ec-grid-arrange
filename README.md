@@ -28,14 +28,17 @@ effectcraft-cli script "Grid Arrange.jsx" project.ecproj
 1. Open a composition.
 2. Select the clips (footage, solids, text, shapes or precomps) that you want to arrange.
 3. Set the grid size in the grid area. **Columns (X)** is above the preview grid and **Rows (Y)** is on its right side. The square preview paints square cells, one for each column and row, centred in the square. A small `(0 = auto)` note sits under the rows field.
-    - **Columns (X)** — number of cells per row (at least 1).
-    - **Rows (Y)** — number of rows. Set `0` to use as many rows as needed: `ceil(layers / columns)`.
-    - **Gap (px)** — space between the cells. This is the only spacing control.
+
+    Every number in the panel (Columns, Rows, Gap, Custom W and Custom H) is a drag field: press it and drag **right** to increase the value, or **left** to decrease it. Hold **Shift** while dragging for 10× bigger steps. Each value stops at its limit when it reaches it. **Double-click** a field to type a value instead: press Enter or click away to apply it. Text that is not a number is ignored, and the old value stays.
+    - **Columns (X)** — number of cells per row (1 to 20).
+    - **Rows (Y)** — number of rows (0 to 20). Set `0` to use as many rows as needed: `ceil(layers / columns)`.
+    - **Gap (px)** — space between the cells (0 to 1000). This is the only spacing control.
     - **Size** — how the cells and the clips are sized:
         - _Fit_ (default): all clips keep their own shape and share one scale. The grid (cells as large as the largest clip) is scaled to fit inside the composition. With clips of the same size, the visible gap between them is exactly **Gap** on both axes. If the clips have different shapes, each clip is centred in its cell, so it can have extra space on one axis.
         - _Stretched_: the grid fills the whole composition, and each clip is stretched to fill its cell (the clip's shape can change).
         - _Original_: each clip keeps its own size (100% scale). Every cell is as large as the largest selected clip.
-        - _Custom_: every cell is the width and height you type in **Custom W (px)** and **Custom H (px)**, and each clip is scaled to those dimensions. The clip's shape can change. These two fields show only when **Size** is _Custom_; they stay hidden for the other sizes.
+        - _Custom_: every cell is the width and height in **Custom W (px)** and **Custom H (px)** (1 to 8192), and each clip is scaled to those dimensions. The clip's shape can change. These two fields show only when **Size** is _Custom_; they stay hidden for the other sizes.
+
 4. Press **Arrange in Grid**.
 
 The grid is always **centred in the composition**, both vertically and horizontally. Its size is `columns × cell width + gap × (columns − 1)` wide and `rows × cell height + gap × (rows − 1)` high. In _Fit_ and _Stretched_ the grid fits inside the frame; in _Original_ and _Custom_ it is centred even if it is smaller than the frame. If it is larger than the frame, the status line says so. The gap is the space between cells: when a clip fills its cell, the visible space between clips is exactly the gap.
