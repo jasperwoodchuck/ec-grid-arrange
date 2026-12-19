@@ -33,10 +33,10 @@ effectcraft-cli script "Grid Arrange.jsx" project.ecproj
     - **Columns** — number of cells per row (1 to 20).
     - **Rows** — number of rows (0 to 20). Set `0` to use as many rows as needed: `ceil(layers / columns)`.
     - **Gap (px)** — space between the cells (0 to 1000). This is the only spacing control.
-    - **Size** — how the cells and the clips are sized:
-        - _Fit_ (default): all clips keep their own shape and share one scale. The grid (cells as large as the largest clip) is scaled to fit inside the composition. With clips of the same size, the visible gap between them is exactly **Gap** on both axes. If the clips have different shapes, each clip is centred in its cell, so it can have extra space on one axis.
+    - **Size** — a row of buttons; the active button is highlighted. It sets how the cells and the clips are sized. The default is _Original_:
+        - _Fit_: all clips keep their own shape and share one scale. The grid (cells as large as the largest clip) is scaled to fit inside the composition. With clips of the same size, the visible gap between them is exactly **Gap** on both axes. If the clips have different shapes, each clip is centred in its cell, so it can have extra space on one axis.
         - _Stretched_: the grid fills the whole composition, and each clip is stretched to fill its cell (the clip's shape can change).
-        - _Original_: each clip keeps its own size (100% scale). Every cell is as large as the largest selected clip.
+        - _Original_ (default): each clip keeps its own size (100% scale). Every cell is as large as the largest selected clip.
         - _Custom_: every cell is the width and height in **Custom W (px)** and **Custom H (px)** (1 to 8192), and each clip is scaled to those dimensions. The clip's shape can change. These two fields show only when **Size** is _Custom_; they stay hidden for the other sizes.
 
 4. Press **Arrange in Grid**.

@@ -167,18 +167,59 @@
 
     var gapField = dragRow(ui, "Gap (px):", "gap", 20, 0, 1000, 0.5);
 
+    // Size buttons: one is active at a time (0 Fit, 1 Stretched, 2 Original, 3 Custom).
+    // Original is the default.
+    var sizeState = { mode: 2, hover: -1 };
+
+    function modeButton(parent, index, label, width) {
+        var b = parent.add("group", undefined, undefined, { name: "size_" + label.toLowerCase() });
+        b.preferredSize = [width, 24];
+        b.helpTip = "Size: " + label;
+        b.onDraw = function () {
+            var g = this.graphics;
+            var w = this.size.width;
+            var h = this.size.height;
+            var active = sizeState.mode === index;
+            var alpha = active ? 0.85 : sizeState.hover === index ? 0.32 : 0.18;
+            var brush = g.newBrush(g.BrushType.SOLID_COLOR, [0.4, 0.62, 1.0, alpha]);
+            var line = g.newPen(g.PenType.SOLID_COLOR, [0.4, 0.62, 1.0, 1.0], 1.0);
+            var textPen = g.newPen(
+                g.PenType.SOLID_COLOR,
+                active ? [1, 1, 1, 1] : [0.4, 0.62, 1.0, 1.0],
+                1.0
+            );
+            g.newPath();
+            g.rectPath(0.5, 0.5, w - 1, h - 1);
+            g.fillPath(brush);
+            g.strokePath(line);
+            var font = ScriptUI.newFont("dialog", "REGULAR", 12);
+            var dim = g.measureString(label, font);
+            g.drawString(label, textPen, (w - dim.width) / 2, (h - dim.height) / 2);
+        };
+        b.addEventListener("click", function () {
+            if (sizeState.mode !== index) {
+                sizeState.mode = index;
+                updateCustomFields();
+            }
+        });
+        b.addEventListener("mouseover", function () {
+            sizeState.hover = index;
+        });
+        b.addEventListener("mouseout", function () {
+            if (sizeState.hover === index) sizeState.hover = -1;
+        });
+    }
+
     var fitRow = ui.add("group");
     fitRow.orientation = "row";
     fitRow.alignChildren = ["left", "center"];
+    fitRow.spacing = 4;
     var fitLabel = fitRow.add("statictext", undefined, "Size:");
     fitLabel.preferredSize.width = LABEL_WIDTH;
-    var fitField = fitRow.add(
-        "dropdownlist",
-        undefined,
-        ["Fit", "Stretched", "Original", "Custom"],
-        { name: "size" }
-    );
-    fitField.selection = 0;
+    modeButton(fitRow, 0, "Fit", 46);
+    modeButton(fitRow, 1, "Stretched", 74);
+    modeButton(fitRow, 2, "Original", 68);
+    modeButton(fitRow, 3, "Custom", 64);
 
     var customGroup = ui.add("group", undefined, undefined, { name: "custom" });
     customGroup.orientation = "column";
@@ -189,14 +230,12 @@
 
     // The custom width and height rows show only when Size is "Custom".
     function updateCustomFields() {
-        var sel = fitField.selection;
-        var isCustom = !!sel && Number(sel.index) === 3;
+        var isCustom = sizeState.mode === 3;
         if (customGroup.visible !== isCustom) {
             customGroup.visible = isCustom;
             if (ui.layout) ui.layout.layout(true);
         }
     }
-    fitField.onChange = updateCustomFields;
     updateCustomFields();
 
     var applyButton = ui.add("button", undefined, "Arrange in Grid", { name: "apply" });
@@ -282,8 +321,7 @@
         var gap = gapField.get();
 
         // 0 = Fit, 1 = Stretched, 2 = Original, 3 = Custom.
-        var sel = fitField.selection;
-        var mode = sel ? sel.index : 0;
+        var mode = sizeState.mode;
         var customW = 0;
         var customH = 0;
         if (mode === 3) {
