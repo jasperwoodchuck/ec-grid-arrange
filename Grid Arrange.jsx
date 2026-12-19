@@ -151,7 +151,7 @@
     colsRow.orientation = "row";
     colsRow.alignChildren = ["left", "center"];
     colsRow.spacing = 4;
-    colsRow.add("statictext", undefined, "Columns (X):");
+    colsRow.add("statictext", undefined, "Columns:");
     var colsField = dragField(colsRow, "cols", 3, 1, 20, 0.125, 44, 22);
 
     var preview = gridCol.add("group", undefined, undefined, { name: "preview" });
@@ -161,7 +161,7 @@
     rowsCol.orientation = "column";
     rowsCol.alignChildren = ["left", "top"];
     rowsCol.spacing = 4;
-    rowsCol.add("statictext", undefined, "Rows (Y):");
+    rowsCol.add("statictext", undefined, "Rows:");
     var rowsField = dragField(rowsCol, "rows", 2, 0, 20, 0.125, 44, 22);
     rowsCol.add("statictext", undefined, "(0 = auto)");
 

@@ -27,11 +27,11 @@ effectcraft-cli script "Grid Arrange.jsx" project.ecproj
 
 1. Open a composition.
 2. Select the clips (footage, solids, text, shapes or precomps) that you want to arrange.
-3. Set the grid size in the grid area. **Columns (X)** is above the preview grid and **Rows (Y)** is on its right side. The square preview paints square cells, one for each column and row, centred in the square. A small `(0 = auto)` note sits under the rows field.
+3. Set the grid size in the grid area. **Columns** is above the preview grid and **Rows** is on its right side. The square preview paints square cells, one for each column and row, centred in the square. A small `(0 = auto)` note sits under the rows field.
 
     Every number in the panel (Columns, Rows, Gap, Custom W and Custom H) is a drag field: press it and drag **right** to increase the value, or **left** to decrease it. Hold **Shift** while dragging for 10× bigger steps. Each value stops at its limit when it reaches it. **Double-click** a field to type a value instead: press Enter or click away to apply it. Text that is not a number is ignored, and the old value stays.
-    - **Columns (X)** — number of cells per row (1 to 20).
-    - **Rows (Y)** — number of rows (0 to 20). Set `0` to use as many rows as needed: `ceil(layers / columns)`.
+    - **Columns** — number of cells per row (1 to 20).
+    - **Rows** — number of rows (0 to 20). Set `0` to use as many rows as needed: `ceil(layers / columns)`.
     - **Gap (px)** — space between the cells (0 to 1000). This is the only spacing control.
     - **Size** — how the cells and the clips are sized:
         - _Fit_ (default): all clips keep their own shape and share one scale. The grid (cells as large as the largest clip) is scaled to fit inside the composition. With clips of the same size, the visible gap between them is exactly **Gap** on both axes. If the clips have different shapes, each clip is centred in its cell, so it can have extra space on one axis.
