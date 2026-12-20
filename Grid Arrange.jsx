@@ -21,13 +21,11 @@
     ui.spacing = 10;
 
     var LABEL_WIDTH = 88;
-    var INK = [0.035, 0.085, 0.17, 1];
-    var SURFACE = [0.09, 0.17, 0.29, 1];
-    var HOVER = [0.13, 0.27, 0.47, 1];
-    var SELECTED = [0.1, 0.35, 0.8, 1];
-    var TILE = [0.28, 0.58, 1, 1];
-    var ACCENT = [0.53, 0.77, 1, 1];
-    var TEXT = [0.91, 0.95, 1, 1];
+    // Neutral shades for the parts drawn over EffectCraft's native controls.
+    var TEXT = [0.95, 0.95, 0.95, 1];
+    var MUTED = [0.72, 0.72, 0.72, 1];
+    var FIELD = [0, 0, 0, 0.28];
+    var HIGHLIGHT = [1, 1, 1, 0.12];
     var font = ScriptUI.newFont("dialog", "REGULAR", 12);
 
     function fillRect(g, x, y, w, h, color) {
@@ -36,17 +34,13 @@
         g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, color));
     }
 
-    function drawControl(control, label, active, hover, field) {
+    function centeredText(control, label, color) {
         var g = control.graphics;
-        var w = control.size.width;
-        var h = control.size.height;
-        var bg = active ? SELECTED : hover ? HOVER : field ? INK : SURFACE;
-        var color = field && !active && !hover ? ACCENT : TEXT;
-        fillRect(g, 0, 0, w, h, bg);
-        if (hover) fillRect(g, 0, h - 2, w, 2, active ? TEXT : ACCENT);
         var dim = g.measureString(label, font);
         var pen = g.newPen(g.PenType.SOLID_COLOR, color, 1);
-        g.drawString(label, pen, Math.round((w - dim.width) / 2), Math.round((h - dim.height) / 2), font);
+        var x = Math.round((control.size.width - dim.width) / 2);
+        var y = Math.round((control.size.height - dim.height) / 2);
+        g.drawString(label, pen, x, y, font);
     }
 
     // A number field that changes when you drag it left or right, or when you double-click
@@ -75,6 +69,7 @@
             "Drag left or right to change. Double-click to type a value. Hold Shift for 10x steps.";
         if (supportsAuto) field.helpTip = "Click to toggle Auto. " + field.helpTip;
         function toggleAuto() {
+            resetAction();
             state.auto = !state.auto;
         }
         function displayValue() {
@@ -96,6 +91,7 @@
         }
         // Enter or click away: keep the typed number (rounded and clamped), then swap back.
         function commitEdit() {
+            resetAction();
             var s = String(edit.text).replace(/^\s+|\s+$/g, "");
             var v = parseFloat(s);
             if (supportsAuto && (s.toLowerCase() === "auto" || v === 0)) {
@@ -113,7 +109,9 @@
             if (ui.layout) ui.layout.layout(true);
         }
         field.onDraw = function () {
-            drawControl(this, displayValue(), state.dragging, state.hover, true);
+            var active = state.dragging || state.hover;
+            fillRect(this.graphics, 0, 0, this.size.width, this.size.height, active ? HIGHLIGHT : FIELD);
+            centeredText(this, displayValue(), TEXT);
         };
         field.addEventListener("mousedown", function (e) {
             if (e.button !== 0) return;
@@ -139,6 +137,7 @@
             var k = state.perPixel * (e.shiftKey ? 10 : 1);
             var v = clamp(state.v0 + (e.clientX - state.x0) * k);
             if (v !== state.value) {
+                resetAction();
                 state.moved = true;
                 state.auto = false;
                 state.value = v;
@@ -209,38 +208,92 @@
 
     // Size buttons: one is active at a time (0 Fit, 1 Stretched, 2 Original, 3 Custom).
     // Original is the default.
-    var sizeState = { mode: 2, hover: -1 };
+    var sizeState = { mode: 2 };
 
-    function modeButton(parent, index, label, width) {
-        var b = parent.add("group", undefined, undefined, { name: "size_" + label.toLowerCase() });
-        b.preferredSize = [width, 30];
-        b.helpTip = "Size: " + label;
+    var modeNames = ["Fit", "Stretched", "Original", "Custom"];
+
+    function drawSizeIcon(control, index, color) {
+        var g = control.graphics;
+        var x = Math.round(control.size.width / 2);
+        var y = Math.round(control.size.height / 2);
+        var pen = g.newPen(g.PenType.SOLID_COLOR, color, 2);
+
+        if (index === 0 || index === 1) {
+            // Fit encloses a landscape tile. Stretched expands to all four corners.
+            for (var dx = -1; dx <= 1; dx += 2) {
+                for (var dy = -1; dy <= 1; dy += 2) {
+                    g.newPath();
+                    g.moveTo(x + dx * 5, y + dy * 8);
+                    g.lineTo(x + dx * 11, y + dy * 8);
+                    g.lineTo(x + dx * 11, y + dy * 3);
+                    g.strokePath(pen);
+                    if (index === 1) {
+                        g.newPath();
+                        g.moveTo(x + dx * 2, y + dy);
+                        g.lineTo(x + dx * 11, y + dy * 8);
+                        g.strokePath(pen);
+                    }
+                }
+            }
+            if (index === 0) fillRect(g, x - 7, y - 4, 14, 8, color);
+        } else if (index === 2) {
+            // Original image.
+            g.newPath();
+            g.rectPath(x - 10, y - 8, 20, 16);
+            g.strokePath(pen);
+            g.newPath();
+            g.moveTo(x - 10, y + 5);
+            g.lineTo(x - 4, y - 1);
+            g.lineTo(x, y + 3);
+            g.lineTo(x + 3, y);
+            g.lineTo(x + 10, y + 7);
+            g.strokePath(pen);
+            g.newPath();
+            g.ellipsePath(x + 2, y - 6, 4, 4);
+            g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, color));
+        } else {
+            // Custom dimensions.
+            for (var i = -1; i <= 1; i++) {
+                var row = y + i * 7;
+                fillRect(g, x - 10, row - 1, 20, 2, color);
+                fillRect(g, x + (i === 0 ? 3 : -6), row - 3, 3, 6, color);
+            }
+        }
+    }
+
+    function modeButton(parent, index, hint) {
+        var label = modeNames[index];
+        var b = parent.add("button", undefined, "", { name: "size_" + label.toLowerCase() });
+        b.preferredSize = [50, 50];
+        b.helpTip = label + " — " + hint;
         b.onDraw = function () {
-            drawControl(this, label, sizeState.mode === index, sizeState.hover === index, false);
+            var active = sizeState.mode === index;
+            this.graphics.drawOSControl();
+            drawSizeIcon(this, index, active ? TEXT : MUTED);
+            if (active) fillRect(this.graphics, 12, this.size.height - 6, this.size.width - 24, 2, TEXT);
         };
-        b.addEventListener("click", function () {
+        b.onClick = function () {
             if (sizeState.mode !== index) {
+                resetAction();
                 sizeState.mode = index;
                 updateCustomFields();
             }
-        });
-        b.addEventListener("mouseover", function () {
-            sizeState.hover = index;
-        });
-        b.addEventListener("mouseout", function () {
-            if (sizeState.hover === index) sizeState.hover = -1;
-        });
+        };
     }
 
-    ui.add("statictext", undefined, "Clip size");
-    var fitRow = ui.add("group");
+    var sizeControls = ui.add("group");
+    sizeControls.orientation = "row";
+    sizeControls.alignChildren = ["left", "center"];
+    sizeControls.spacing = 8;
+    var sizeLabel = sizeControls.add("statictext", undefined, "Clip size");
+    sizeLabel.preferredSize.width = LABEL_WIDTH;
+    var fitRow = sizeControls.add("group");
     fitRow.orientation = "row";
-    fitRow.alignChildren = ["left", "center"];
-    fitRow.spacing = 4;
-    modeButton(fitRow, 0, "Fit", 54);
-    modeButton(fitRow, 1, "Stretched", 94);
-    modeButton(fitRow, 2, "Original", 80);
-    modeButton(fitRow, 3, "Custom", 80);
+    fitRow.spacing = 8;
+    modeButton(fitRow, 0, "Fit the grid inside the composition and preserve clip proportions.");
+    modeButton(fitRow, 1, "Stretch each clip to fill its cell.");
+    modeButton(fitRow, 2, "Keep clips at their original size.");
+    modeButton(fitRow, 3, "Set the cell width and height in pixels.");
 
     var customGroup = ui.add("group", undefined, undefined, { name: "custom" });
     customGroup.orientation = "row";
@@ -294,17 +347,17 @@
         var g = this.graphics;
         var y = Math.round(this.size.height / 2);
         var locked = lockState.on;
-        var bg = locked ? SELECTED : lockState.hover ? HOVER : SURFACE;
-        var color = locked || lockState.hover ? TEXT : ACCENT;
+        var bg = locked || lockState.hover ? HIGHLIGHT : FIELD;
+        var color = locked || lockState.hover ? TEXT : MUTED;
 
         // A bracket joins the centres of the two fields to one shared toggle.
-        var line = locked || lockState.hover ? TILE : HOVER;
+        var line = locked || lockState.hover ? MUTED : HIGHLIGHT;
         fillRect(g, 0, y - 18, 8, 2, line);
         fillRect(g, 0, y + 16, 8, 2, line);
         fillRect(g, 6, y - 16, 2, 32, line);
         fillRect(g, 8, y - 1, 6, 2, line);
         fillRect(g, 14, y - 16, 32, 32, bg);
-        if (lockState.hover) fillRect(g, 14, y + 14, 32, 2, ACCENT);
+        if (lockState.hover) fillRect(g, 14, y + 14, 32, 2, TEXT);
 
         // Draw the shackle, body and keyhole without relying on an icon font.
         g.newPath();
@@ -317,10 +370,11 @@
         if (locked) g.lineTo(35, y);
         g.strokePath(g.newPen(g.PenType.SOLID_COLOR, color, 2));
         fillRect(g, 22, y - 1, 16, 11, color);
-        fillRect(g, 28, y + 2, 4, 3, bg);
-        fillRect(g, 29, y + 5, 2, 2, bg);
+        fillRect(g, 28, y + 2, 4, 3, FIELD);
+        fillRect(g, 29, y + 5, 2, 2, FIELD);
     };
     lockButton.addEventListener("click", function () {
+        resetAction();
         lockState.on = !lockState.on;
         if (lockState.on) lockState.ratio = customWField.get() / customHField.get();
         updateLockTip();
@@ -342,39 +396,45 @@
     }
     updateCustomFields();
 
-    var applyButton = ui.add("button", undefined, "Arrange in Grid", { name: "apply" });
-
+    var applyLabel = "Arrange in Grid";
+    var applyButton = ui.add("button", undefined, applyLabel, { name: "apply" });
     applyButton.preferredSize = [320, 34];
-
     var statusLabels = { success: "Done", warning: "Warning", error: "Error" };
-    var statusText = "Select clips, then press Arrange in Grid.";
-    var status = ui.add("group", undefined, undefined, { name: "status" });
-    status.preferredSize = [320, 28];
-    status.onDraw = function () {
-        var g = this.graphics;
-        var w = this.size.width;
-        var h = this.size.height;
-        fillRect(g, 0, 0, w, h, INK);
-        fillRect(g, 0, 0, 3, h, TILE);
-        var label = statusText;
-        if (g.measureString(label, font).width > w - 20) {
-            while (label.length && g.measureString(label + "...", font).width > w - 20) {
-                label = label.substring(0, label.length - 1);
-            }
-            label += "...";
-        }
-        var dim = g.measureString(label, font);
-        g.drawString(label, g.newPen(g.PenType.SOLID_COLOR, ACCENT, 1), 11, (h - dim.height) / 2, font);
-    };
+    var statusColors = { warning: [1, 0.77, 0.32, 1], error: [1, 0.48, 0.46, 1] };
+    var statusText = "";
+
+    function resetAction() {
+        applyButton.text = applyLabel;
+        applyButton.onDraw = null;
+        applyButton.helpTip = "Arrange the selected clips in a grid.";
+    }
+    resetAction();
 
     function setStatus(level, parts) {
-        var text = statusLabels[level] + " ·";
-        for (var i = 0; i < parts.length; i++) {
-            if (!parts[i]) continue;
-            text += " " + parts[i];
-        }
-        statusText = text;
-        status.helpTip = text;
+        statusText = statusLabels[level] + " · " + parts.join(" ");
+        resetAction();
+        applyButton.helpTip = statusText;
+        if (level === "success") return;
+
+        // Keep the native button and its click handler. Draw only the replacement label.
+        applyButton.text = "";
+        applyButton.onDraw = function () {
+            var g = this.graphics;
+            g.drawOSControl();
+            var label = statusText;
+            var limit = this.size.width - 20;
+            if (g.measureString(label, font).width > limit) {
+                var low = 0;
+                var high = label.length;
+                while (high - low > 1) {
+                    var mid = Math.floor((low + high) / 2);
+                    if (g.measureString(label.slice(0, mid) + "...", font).width <= limit) low = mid;
+                    else high = mid;
+                }
+                label = label.slice(0, low) + "...";
+            }
+            centeredText(this, label, statusColors[level]);
+        };
     }
 
     // Zero means Auto. With both axes automatic, prefer a near-square grid.
@@ -423,7 +483,7 @@
         var gridH = rows * cell + gap * (rows - 1);
         var x0 = (w - gridW) / 2;
         var y0 = (h - gridH) / 2;
-        var brush = g.newBrush(g.BrushType.SOLID_COLOR, TILE);
+        var brush = g.newBrush(g.BrushType.SOLID_COLOR, MUTED);
         for (var r = 0; r < rows; r++) {
             for (var c = 0; c < cols; c++) {
                 g.newPath();
@@ -640,7 +700,6 @@
         }
         app.endUndoGroup();
 
-        var modeNames = ["Fit", "Stretched", "Original", "Custom"];
         var sizeText = mode === 3 ? "Custom " + customW + "×" + customH : modeNames[mode];
         var line1 =
             "Placed " +
@@ -669,7 +728,7 @@
             parts = ["No layers placed."].concat(notes);
         } else if (notes.length > 0) {
             level = "warning";
-            parts = [line1].concat(notes);
+            parts = notes.concat([line1]);
         } else {
             level = "success";
             parts = [line1];
