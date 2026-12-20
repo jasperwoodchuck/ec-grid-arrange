@@ -88,3 +88,10 @@ If the whole text is longer than one line, it ends with `...`. Messages longer t
 - Layer parenting is not touched. A parented layer moves with its parent, so its grid position may differ from the cell centre.
 - Non-square pixel aspect ratios are not compensated.
 - The panel reads text and shape bounds at the composition's current time. If the text or shape animates, it centres the bounds of that frame.
+
+## License
+
+This project is dual licensed under MIT OR Apache-2.0, at your option:
+
+- MIT license ([LICENSE-MIT](LICENSE-MIT))
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
