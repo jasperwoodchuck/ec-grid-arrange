@@ -34,7 +34,7 @@ effectcraft-cli script "Grid Arrange.jsx" project.ecproj
     - With one field on **Auto**, the panel calculates how many columns or rows the selected clips need. For example, seven clips with two rows need four columns.
     - With both fields on **Auto**, the panel chooses a near-square grid. Six clips use 3 × 2 and seven use 3 × 3.
 
-    Drag any number right to increase it or left to decrease it. Hold **Shift** for 10× bigger steps. **Double-click** a field to type a value, then press Enter or click away to apply it.
+    Drag any number right to increase it or left to decrease it. Hold **Shift** for 10× bigger steps. **Double-click** a field to edit its value in place. Press Enter or move focus away to apply the value and return to the drag control.
 
     - **Gap (px)** — space between the cells (0 to 1000). This is the only spacing control.
     - **Clip size** — hover over a square icon button to see its name and purpose. An underline marks the active mode. From left to right, the modes are

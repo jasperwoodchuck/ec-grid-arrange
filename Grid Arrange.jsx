@@ -34,14 +34,24 @@
         g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, color));
     }
 
-    function centeredText(control, label, color) {
+    function centeredText(control, label, color, labelWidth) {
         var g = control.graphics;
         var dim = g.measureString(label, font);
         var pen = g.newPen(g.PenType.SOLID_COLOR, color, 1);
-        var x = Math.round((control.size.width - dim.width) / 2);
+        var x = Math.round((control.size.width - (labelWidth || dim.width)) / 2);
         var y = Math.round((control.size.height - dim.height) / 2);
         g.drawString(label, pen, x, y, font);
     }
+
+    // An unchanged editor may lose focus without sending a change event.
+    var activeEdit = null;
+    function finishEditing() {
+        if (activeEdit) activeEdit.onChange();
+    }
+    ui.addEventListener("mousedown", function (e) {
+        if (e.target !== activeEdit) finishEditing();
+    }, true);
+    ui.onDeactivate = finishEditing;
 
     // A number field that changes when you drag it left or right, or when you double-click
     // it and type a value. Drag right to increase, drag left to decrease, hold Shift for
@@ -81,16 +91,21 @@
             if (v > state.max) v = state.max;
             return v;
         }
-        // Double-click: swap the drawn box for a text field with the current value.
         function enterEdit() {
+            finishEditing();
             state.dragging = false;
+            state.hover = false;
             edit.text = displayValue();
             field.visible = false;
             edit.visible = true;
+            activeEdit = edit;
             if (ui.layout) ui.layout.layout(true);
+            edit.active = true;
         }
         // Enter or click away: keep the typed number (rounded and clamped), then swap back.
         function commitEdit() {
+            if (activeEdit !== edit) return;
+            activeEdit = null;
             resetAction();
             var s = String(edit.text).replace(/^\s+|\s+$/g, "");
             var v = parseFloat(s);
@@ -104,6 +119,7 @@
                     if (onChange) onChange(state.value);
                 }
             }
+            edit.active = false;
             edit.visible = false;
             field.visible = true;
             if (ui.layout) ui.layout.layout(true);
@@ -155,12 +171,13 @@
         field.addEventListener("mouseout", function () {
             state.hover = false;
         });
-        // The text field used while editing. It stays hidden until a double-click.
         var edit = parent.add("edittext", undefined, "", { name: name + "_edit" });
         edit.preferredSize = [width, height];
         edit.visible = false;
         edit.helpTip = "Type a value, then press Enter or click away.";
         edit.onChange = commitEdit;
+        edit.onDeactivate = commitEdit;
+        edit.addEventListener("blur", commitEdit);
         return {
             get: function () {
                 return state.auto ? 0 : state.value;
@@ -410,6 +427,44 @@
     }
     resetAction();
 
+    // EffectCraft's measureString assumes a fixed character width. Use Inter Regular
+    // advances at 12 px for printable ASCII (starting at space) in button messages.
+    var messageWidths = [
+        3.38, 3.45, 5.59, 7.6, 7.7, 11.78, 7.73, 3.6, 4.38, 4.38, 6.01, 7.94,
+        3.46, 5.52, 3.46, 4.32, 7.57, 4.88, 7.32, 7.41, 7.75, 7.12, 7.44, 6.79,
+        7.42, 7.44, 3.46, 3.62, 7.94, 7.94, 7.94, 6.13, 11.59, 8.28, 7.85, 8.77,
+        8.66, 7.21, 7.08, 8.95, 8.92, 3.22, 6.85, 8.06, 6.79, 10.84, 9.04, 9.18,
+        7.66, 9.18, 7.72, 7.7, 7.75, 8.93, 8.28, 11.82, 8.19, 8.14, 7.55, 4.38,
+        4.32, 4.38, 5.65, 5.47, 3.87, 6.74, 7.35, 6.86, 7.35, 7.0, 4.44, 7.36,
+        7.1, 2.91, 2.91, 6.59, 2.91, 10.51, 7.09, 7.2, 7.35, 7.35, 4.52, 6.33,
+        3.93, 7.1, 6.74, 9.82, 6.55, 6.74, 6.63, 5.12, 3.99, 5.12, 7.94
+    ];
+
+    messageWidths["·".charCodeAt(0) - 32] = 3.46;
+    messageWidths["×".charCodeAt(0) - 32] = 7.94;
+
+    function drawMessage(button, message, color) {
+        var limit = button.size.width - 20;
+        var dots = 3 * messageWidths[".".charCodeAt(0) - 32];
+        var width = 0;
+        var end = 0;
+        var shortWidth = 0;
+        for (var i = 0; i < message.length; i++) {
+            var code = message.codePointAt(i);
+            if (code > 65535) i++;
+            width += messageWidths[code - 32] || 12;
+            if (width > limit) {
+                centeredText(button, message.slice(0, end) + "...", color, shortWidth + dots);
+                return;
+            }
+            if (width + dots <= limit) {
+                end = i + 1;
+                shortWidth = width;
+            }
+        }
+        centeredText(button, message, color, width);
+    }
+
     function setStatus(level, parts) {
         statusText = statusLabels[level] + " · " + parts.join(" ");
         resetAction();
@@ -419,21 +474,8 @@
         // Keep the native button and its click handler. Draw only the replacement label.
         applyButton.text = "";
         applyButton.onDraw = function () {
-            var g = this.graphics;
-            g.drawOSControl();
-            var label = statusText;
-            var limit = this.size.width - 20;
-            if (g.measureString(label, font).width > limit) {
-                var low = 0;
-                var high = label.length;
-                while (high - low > 1) {
-                    var mid = Math.floor((low + high) / 2);
-                    if (g.measureString(label.slice(0, mid) + "...", font).width <= limit) low = mid;
-                    else high = mid;
-                }
-                label = label.slice(0, low) + "...";
-            }
-            centeredText(this, label, statusColors[level]);
+            this.graphics.drawOSControl();
+            drawMessage(this, statusText, statusColors[level]);
         };
     }
 
