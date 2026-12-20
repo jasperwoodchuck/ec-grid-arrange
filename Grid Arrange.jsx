@@ -17,10 +17,37 @@
             : new Window("palette", "Grid Arrange", undefined, { resizeable: true });
     ui.orientation = "column";
     ui.alignChildren = ["fill", "top"];
-    ui.margins = 10;
-    ui.spacing = 6;
+    ui.margins = 12;
+    ui.spacing = 10;
 
-    var LABEL_WIDTH = 104;
+    var LABEL_WIDTH = 88;
+    var INK = [0.035, 0.085, 0.17, 1];
+    var SURFACE = [0.09, 0.17, 0.29, 1];
+    var HOVER = [0.13, 0.27, 0.47, 1];
+    var SELECTED = [0.1, 0.35, 0.8, 1];
+    var TILE = [0.28, 0.58, 1, 1];
+    var ACCENT = [0.53, 0.77, 1, 1];
+    var TEXT = [0.91, 0.95, 1, 1];
+    var font = ScriptUI.newFont("dialog", "REGULAR", 12);
+
+    function fillRect(g, x, y, w, h, color) {
+        g.newPath();
+        g.rectPath(x, y, w, h);
+        g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, color));
+    }
+
+    function drawControl(control, label, active, hover, field) {
+        var g = control.graphics;
+        var w = control.size.width;
+        var h = control.size.height;
+        var bg = active ? SELECTED : hover ? HOVER : field ? INK : SURFACE;
+        var color = field && !active && !hover ? ACCENT : TEXT;
+        fillRect(g, 0, 0, w, h, bg);
+        if (hover) fillRect(g, 0, h - 2, w, 2, active ? TEXT : ACCENT);
+        var dim = g.measureString(label, font);
+        var pen = g.newPen(g.PenType.SOLID_COLOR, color, 1);
+        g.drawString(label, pen, Math.round((w - dim.width) / 2), Math.round((h - dim.height) / 2), font);
+    }
 
     // A number field that changes when you drag it left or right, or when you double-click
     // it and type a value. Drag right to increase, drag left to decrease, hold Shift for
@@ -71,20 +98,7 @@
             if (ui.layout) ui.layout.layout(true);
         }
         field.onDraw = function () {
-            var g = this.graphics;
-            var w = this.size.width;
-            var h = this.size.height;
-            var fillAlpha = state.dragging ? 0.5 : state.hover ? 0.32 : 0.18;
-            var fill = g.newBrush(g.BrushType.SOLID_COLOR, [0.4, 0.62, 1.0, fillAlpha]);
-            var pen = g.newPen(g.PenType.SOLID_COLOR, [0.4, 0.62, 1.0, 1.0], 1.0);
-            g.newPath();
-            g.rectPath(0.5, 0.5, w - 1, h - 1);
-            g.fillPath(fill);
-            g.strokePath(pen);
-            var txt = String(state.value);
-            var font = ScriptUI.newFont("dialog", "REGULAR", 12);
-            var dim = g.measureString(txt, font);
-            g.drawString(txt, pen, (w - dim.width) / 2, (h - dim.height) / 2);
+            drawControl(this, String(state.value), state.dragging, state.hover, true);
         };
         field.addEventListener("mousedown", function (e) {
             if (e.button !== 0) return;
@@ -136,45 +150,28 @@
         var row = parent.add("group");
         row.orientation = "row";
         row.alignChildren = ["left", "center"];
+        row.spacing = 8;
         var lbl = row.add("statictext", undefined, label);
         lbl.preferredSize.width = LABEL_WIDTH;
-        return dragField(row, name, value, min, max, perPixel, 56, 22, onChange);
+        return dragField(row, name, value, min, max, perPixel, 64, 28, onChange);
     }
-
-    // Grid size: a preview grid with the columns field on top and the rows field on the
-    // right side.
-    var PREVIEW_W = 100;
-    var PREVIEW_H = 100;
 
     var sizeRow = ui.add("group");
     sizeRow.orientation = "row";
-    sizeRow.alignChildren = ["center", "center"];
-    sizeRow.spacing = 10;
+    sizeRow.alignChildren = ["left", "center"];
+    sizeRow.spacing = 16;
 
-    var gridCol = sizeRow.add("group");
-    gridCol.orientation = "column";
-    gridCol.alignChildren = ["center", "top"];
-    gridCol.spacing = 4;
+    var preview = sizeRow.add("group", undefined, undefined, { name: "preview" });
+    preview.preferredSize = [144, 128];
 
-    var colsRow = gridCol.add("group");
-    colsRow.orientation = "row";
-    colsRow.alignChildren = ["left", "center"];
-    colsRow.spacing = 4;
-    colsRow.add("statictext", undefined, "Columns:");
-    var colsField = dragField(colsRow, "cols", 3, 1, 20, 0.125, 44, 22);
-
-    var preview = gridCol.add("group", undefined, undefined, { name: "preview" });
-    preview.preferredSize = [PREVIEW_W, PREVIEW_H];
-
-    var rowsCol = sizeRow.add("group");
-    rowsCol.orientation = "column";
-    rowsCol.alignChildren = ["left", "top"];
-    rowsCol.spacing = 4;
-    rowsCol.add("statictext", undefined, "Rows:");
-    var rowsField = dragField(rowsCol, "rows", 2, 0, 20, 0.125, 44, 22);
-    rowsCol.add("statictext", undefined, "(0 = auto)");
-
-    var gapField = dragRow(ui, "Gap (px):", "gap", 20, 0, 1000, 0.5);
+    var settings = sizeRow.add("group");
+    settings.orientation = "column";
+    settings.alignChildren = ["fill", "top"];
+    settings.spacing = 7;
+    var colsField = dragRow(settings, "Columns", "cols", 3, 1, 20, 0.125);
+    var rowsField = dragRow(settings, "Rows", "rows", 2, 0, 20, 0.125);
+    settings.add("statictext", undefined, "0 rows = auto");
+    var gapField = dragRow(settings, "Gap (px)", "gap", 20, 0, 1000, 0.5);
 
     // Size buttons: one is active at a time (0 Fit, 1 Stretched, 2 Original, 3 Custom).
     // Original is the default.
@@ -182,28 +179,10 @@
 
     function modeButton(parent, index, label, width) {
         var b = parent.add("group", undefined, undefined, { name: "size_" + label.toLowerCase() });
-        b.preferredSize = [width, 24];
+        b.preferredSize = [width, 30];
         b.helpTip = "Size: " + label;
         b.onDraw = function () {
-            var g = this.graphics;
-            var w = this.size.width;
-            var h = this.size.height;
-            var active = sizeState.mode === index;
-            var alpha = active ? 0.85 : sizeState.hover === index ? 0.32 : 0.18;
-            var brush = g.newBrush(g.BrushType.SOLID_COLOR, [0.4, 0.62, 1.0, alpha]);
-            var line = g.newPen(g.PenType.SOLID_COLOR, [0.4, 0.62, 1.0, 1.0], 1.0);
-            var textPen = g.newPen(
-                g.PenType.SOLID_COLOR,
-                active ? [1, 1, 1, 1] : [0.4, 0.62, 1.0, 1.0],
-                1.0
-            );
-            g.newPath();
-            g.rectPath(0.5, 0.5, w - 1, h - 1);
-            g.fillPath(brush);
-            g.strokePath(line);
-            var font = ScriptUI.newFont("dialog", "REGULAR", 12);
-            var dim = g.measureString(label, font);
-            g.drawString(label, textPen, (w - dim.width) / 2, (h - dim.height) / 2);
+            drawControl(this, label, sizeState.mode === index, sizeState.hover === index, false);
         };
         b.addEventListener("click", function () {
             if (sizeState.mode !== index) {
@@ -219,25 +198,26 @@
         });
     }
 
+    ui.add("statictext", undefined, "Clip size");
     var fitRow = ui.add("group");
     fitRow.orientation = "row";
     fitRow.alignChildren = ["left", "center"];
     fitRow.spacing = 4;
-    var fitLabel = fitRow.add("statictext", undefined, "Size:");
-    fitLabel.preferredSize.width = LABEL_WIDTH;
-    modeButton(fitRow, 0, "Fit", 46);
-    modeButton(fitRow, 1, "Stretched", 74);
-    modeButton(fitRow, 2, "Original", 68);
-    modeButton(fitRow, 3, "Custom", 64);
+    modeButton(fitRow, 0, "Fit", 54);
+    modeButton(fitRow, 1, "Stretched", 94);
+    modeButton(fitRow, 2, "Original", 80);
+    modeButton(fitRow, 3, "Custom", 80);
 
     var customGroup = ui.add("group", undefined, undefined, { name: "custom" });
-    customGroup.orientation = "column";
-    customGroup.alignChildren = ["fill", "top"];
-    customGroup.spacing = 6;
+    customGroup.orientation = "row";
+    customGroup.alignChildren = ["left", "center"];
+    customGroup.spacing = 4;
+    var dimensions = customGroup.add("group");
+    dimensions.orientation = "column";
+    dimensions.alignChildren = ["left", "top"];
+    dimensions.spacing = 6;
 
-    // Aspect ratio lock for the Custom W and H fields. It starts locked at the default
-    // 256 × 256 (ratio 1:1). While locked, a change to one field sets the other field to keep
-    // the W:H ratio that was there when you pressed Lock ratio.
+    // Locking captures the current width-to-height ratio.
     var lockState = { on: true, hover: false, ratio: 1 };
     var customWField;
     var customHField;
@@ -248,8 +228,8 @@
         if (lockState.on) customWField.set(Math.round(v * lockState.ratio));
     }
     customWField = dragRow(
-        customGroup,
-        "Custom W (px):",
+        dimensions,
+        "Width (px)",
         "customW",
         256,
         1,
@@ -258,8 +238,8 @@
         onCustomWChange
     );
     customHField = dragRow(
-        customGroup,
-        "Custom H (px):",
+        dimensions,
+        "Height (px)",
         "customH",
         256,
         1,
@@ -268,40 +248,48 @@
         onCustomHChange
     );
 
-    var lockRow = customGroup.add("group");
-    lockRow.orientation = "row";
-    lockRow.alignChildren = ["left", "center"];
-    var lockLabel = lockRow.add("statictext", undefined, "Aspect:");
-    lockLabel.preferredSize.width = LABEL_WIDTH;
-    var lockButton = lockRow.add("group", undefined, undefined, { name: "lockRatio" });
-    lockButton.preferredSize = [96, 24];
-    lockButton.helpTip =
-        "Keep the Custom W to H ratio when you change one of the two fields. Press again to unlock.";
+    var lockButton = customGroup.add("group", undefined, undefined, { name: "lockRatio" });
+    lockButton.preferredSize = [46, 62];
+    function updateLockTip() {
+        lockButton.helpTip = lockState.on
+            ? "Unlock aspect ratio to edit width and height independently."
+            : "Lock the current width-to-height ratio.";
+    }
+    updateLockTip();
     lockButton.onDraw = function () {
         var g = this.graphics;
-        var w = this.size.width;
-        var h = this.size.height;
-        var active = lockState.on;
-        var alpha = active ? 0.85 : lockState.hover ? 0.32 : 0.18;
-        var brush = g.newBrush(g.BrushType.SOLID_COLOR, [0.4, 0.62, 1.0, alpha]);
-        var line = g.newPen(g.PenType.SOLID_COLOR, [0.4, 0.62, 1.0, 1.0], 1.0);
-        var textPen = g.newPen(
-            g.PenType.SOLID_COLOR,
-            active ? [1, 1, 1, 1] : [0.4, 0.62, 1.0, 1.0],
-            1.0
-        );
+        var y = Math.round(this.size.height / 2);
+        var locked = lockState.on;
+        var bg = locked ? SELECTED : lockState.hover ? HOVER : SURFACE;
+        var color = locked || lockState.hover ? TEXT : ACCENT;
+
+        // A bracket joins the centres of the two fields to one shared toggle.
+        var line = locked || lockState.hover ? TILE : HOVER;
+        fillRect(g, 0, y - 18, 8, 2, line);
+        fillRect(g, 0, y + 16, 8, 2, line);
+        fillRect(g, 6, y - 16, 2, 32, line);
+        fillRect(g, 8, y - 1, 6, 2, line);
+        fillRect(g, 14, y - 16, 32, 32, bg);
+        if (lockState.hover) fillRect(g, 14, y + 14, 32, 2, ACCENT);
+
+        // Draw the shackle, body and keyhole without relying on an icon font.
         g.newPath();
-        g.rectPath(0.5, 0.5, w - 1, h - 1);
-        g.fillPath(brush);
-        g.strokePath(line);
-        var txt = active ? "Locked" : "Lock ratio";
-        var font = ScriptUI.newFont("dialog", "REGULAR", 12);
-        var dim = g.measureString(txt, font);
-        g.drawString(txt, textPen, (w - dim.width) / 2, (h - dim.height) / 2);
+        g.moveTo(25, y);
+        g.lineTo(25, y - 5);
+        g.lineTo(26.5, y - 8);
+        g.lineTo(30, y - 9);
+        g.lineTo(33.5, y - 8);
+        g.lineTo(35, y - 5);
+        if (locked) g.lineTo(35, y);
+        g.strokePath(g.newPen(g.PenType.SOLID_COLOR, color, 2));
+        fillRect(g, 22, y - 1, 16, 11, color);
+        fillRect(g, 28, y + 2, 4, 3, bg);
+        fillRect(g, 29, y + 5, 2, 2, bg);
     };
     lockButton.addEventListener("click", function () {
         lockState.on = !lockState.on;
         if (lockState.on) lockState.ratio = customWField.get() / customHField.get();
+        updateLockTip();
     });
     lockButton.addEventListener("mouseover", function () {
         lockState.hover = true;
@@ -322,74 +310,42 @@
 
     var applyButton = ui.add("button", undefined, "Arrange in Grid", { name: "apply" });
 
-    // Status area at the bottom: fixed size, so a longer message never changes the panel
-    // width. It shows one short line on a coloured background: blue for hints, green for
-    // success, amber for warnings and red for errors. The height fits one line of text.
-    var STATUS_W = 420;
-    var STATUS_H = 22;
-    var STATUS_MAX_CHARS = 60;
-    var STATUS_STYLES = {
-        info: {
-            bg: [0.4, 0.62, 1.0, 0.18],
-            border: [0.4, 0.62, 1.0, 0.8],
-            text: [0.4, 0.62, 1.0, 1.0]
-        },
-        success: {
-            bg: [0.16, 0.52, 0.3, 0.9],
-            border: [0.25, 0.75, 0.45, 1.0],
-            text: [1, 1, 1, 1]
-        },
-        warning: {
-            bg: [0.8, 0.58, 0.1, 0.92],
-            border: [1.0, 0.8, 0.3, 1.0],
-            text: [0.12, 0.08, 0, 1]
-        },
-        error: {
-            bg: [0.68, 0.18, 0.18, 0.94],
-            border: [1.0, 0.45, 0.45, 1.0],
-            text: [1, 1, 1, 1]
-        }
-    };
-    var statusState = { level: "info", text: "Select clips, then press Arrange in Grid." };
+    applyButton.preferredSize = [320, 34];
+
+    var statusLabels = { success: "Done", warning: "Warning", error: "Error" };
+    var statusText = "Select clips, then press Arrange in Grid.";
     var status = ui.add("group", undefined, undefined, { name: "status" });
-    status.preferredSize = [STATUS_W, STATUS_H];
+    status.preferredSize = [320, 28];
     status.onDraw = function () {
         var g = this.graphics;
         var w = this.size.width;
         var h = this.size.height;
-        var style = STATUS_STYLES[statusState.level] || STATUS_STYLES.info;
-        var brush = g.newBrush(g.BrushType.SOLID_COLOR, style.bg);
-        var linePen = g.newPen(g.PenType.SOLID_COLOR, style.border, 1.0);
-        var textPen = g.newPen(g.PenType.SOLID_COLOR, style.text, 1.0);
-        g.newPath();
-        g.rectPath(0.5, 0.5, w - 1, h - 1);
-        g.fillPath(brush);
-        g.strokePath(linePen);
-        // One line, vertically centred in the box.
-        var font = ScriptUI.newFont("dialog", "REGULAR", 12);
-        var dim = g.measureString(statusState.text, font);
-        g.drawString(statusState.text, textPen, 8, (h - dim.height) / 2);
+        fillRect(g, 0, 0, w, h, INK);
+        fillRect(g, 0, 0, 3, h, TILE);
+        var label = statusText;
+        if (g.measureString(label, font).width > w - 20) {
+            while (label.length && g.measureString(label + "...", font).width > w - 20) {
+                label = label.substring(0, label.length - 1);
+            }
+            label += "...";
+        }
+        var dim = g.measureString(label, font);
+        g.drawString(label, g.newPen(g.PenType.SOLID_COLOR, ACCENT, 1), 11, (h - dim.height) / 2, font);
     };
 
-    function clipText(s, max) {
-        s = String(s);
-        return s.length > max ? s.substring(0, max - 3) + "..." : s;
-    }
-
     function setStatus(level, parts) {
-        statusState.level = level;
-        var text = "";
+        var text = statusLabels[level] + " ·";
         for (var i = 0; i < parts.length; i++) {
             if (!parts[i]) continue;
-            text += (text ? " " : "") + parts[i];
+            text += " " + parts[i];
         }
-        statusState.text = clipText(text, STATUS_MAX_CHARS);
+        statusText = text;
+        status.helpTip = text;
     }
 
-    // Cell counts for the preview: columns 1 to 12, rows 1 to 10. Rows 0 (auto) shows the
-    // rows that the current selection needs, or 2 when nothing is selected.
+    // Auto rows use the selection when available.
     function previewCounts() {
-        var c = Math.max(1, Math.min(12, colsField.get()));
+        var c = colsField.get();
         var r = rowsField.get();
         if (r === 0) {
             r = 2;
@@ -400,33 +356,36 @@
                 }
             } catch {}
         }
-        r = Math.max(1, Math.min(10, r));
+        r = Math.max(1, Math.min(20, r));
         return [c, r];
     }
 
-    // Paint the preview: square cells centred in the square preview, one for each column
-    // and row. Every cell is the largest square that lets all columns and rows fit.
+    // Paint the preview: square cells centred in the preview, one for each column
+    // and row. Reduce spacing in dense grids to keep cells legible.
     function drawPreview() {
         var counts = previewCounts();
         var cols = counts[0];
         var rows = counts[1];
         var g = this.graphics;
-        var gap = 5;
+        var gap = Math.max(cols, rows) > 10 ? 2 : 4;
         var w = this.size.width;
         var h = this.size.height;
-        var cell = Math.min((w - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows);
+        fillRect(g, 0, 0, w, h, INK);
+        var cell = Math.floor(Math.min(
+            (w - 20 - gap * (cols - 1)) / cols,
+            (h - 20 - gap * (rows - 1)) / rows
+        ));
+        if (cell < 1) return;
         var gridW = cols * cell + gap * (cols - 1);
         var gridH = rows * cell + gap * (rows - 1);
         var x0 = (w - gridW) / 2;
         var y0 = (h - gridH) / 2;
-        var pen = g.newPen(g.PenType.SOLID_COLOR, [0.4, 0.62, 1.0, 1.0], 1.2);
-        var brush = g.newBrush(g.BrushType.SOLID_COLOR, [0.4, 0.62, 1.0, 0.35]);
+        var brush = g.newBrush(g.BrushType.SOLID_COLOR, TILE);
         for (var r = 0; r < rows; r++) {
             for (var c = 0; c < cols; c++) {
                 g.newPath();
                 g.rectPath(x0 + c * (cell + gap), y0 + r * (cell + gap), cell, cell);
                 g.fillPath(brush);
-                g.strokePath(pen);
             }
         }
     }

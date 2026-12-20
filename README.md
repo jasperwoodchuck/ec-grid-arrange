@@ -27,19 +27,19 @@ effectcraft-cli script "Grid Arrange.jsx" project.ecproj
 
 1. Open a composition.
 2. Select the clips (footage, solids, text, shapes or precomps) that you want to arrange.
-3. Set the grid size in the grid area. **Columns** is above the preview grid and **Rows** is on its right side. The square preview paints square cells, one for each column and row, centred in the square. A small `(0 = auto)` note sits under the rows field.
+3. Set **Columns**, **Rows** and **Gap** beside the preview. The preview shows the grid shape using centred square cells. Set **Rows** to 0 for automatic rows. Preview spacing is schematic.
 
-    Every number in the panel (Columns, Rows, Gap, Custom W and Custom H) is a drag field: press it and drag **right** to increase the value, or **left** to decrease it. Hold **Shift** while dragging for 10× bigger steps. Each value stops at its limit when it reaches it. **Double-click** a field to type a value instead: press Enter or click away to apply it. Text that is not a number is ignored, and the old value stays.
+    Every number in the panel (Columns, Rows, Gap, Width and Height) is a drag field: press it and drag **right** to increase the value, or **left** to decrease it. Hold **Shift** while dragging for 10× bigger steps. Each value stops at its limit when it reaches it. **Double-click** a field to type a value instead: press Enter or click away to apply it. Text that is not a number is ignored, and the old value stays.
     - **Columns** — number of cells per row (1 to 20).
     - **Rows** — number of rows (0 to 20). Set `0` to use as many rows as needed: `ceil(layers / columns)`.
     - **Gap (px)** — space between the cells (0 to 1000). This is the only spacing control.
-    - **Size** — a row of buttons; the active button is highlighted. It sets how the cells and the clips are sized. The default is _Original_:
+    - **Clip size** — a row of buttons; the active button is highlighted. It sets how the cells and the clips are sized. The default is _Original_:
         - _Fit_: all clips keep their own shape and share one scale. The grid (cells as large as the largest clip) is scaled to fit inside the composition. With clips of the same size, the visible gap between them is exactly **Gap** on both axes. If the clips have different shapes, each clip is centred in its cell, so it can have extra space on one axis.
         - _Stretched_: the grid fills the whole composition, and each clip is stretched to fill its cell (the clip's shape can change).
         - _Original_ (default): each clip keeps its own size (100% scale). Every cell is as large as the largest selected clip.
-        - _Custom_: every cell is the width and height in **Custom W (px)** and **Custom H (px)** (1 to 8192), and each clip is scaled to those dimensions. The clip's shape can change. These two fields show only when **Size** is _Custom_; they stay hidden for the other sizes.
+        - _Custom_: every cell is the width and height in **Width (px)** and **Height (px)** (1 to 8192), and each clip is scaled to those dimensions. The clip's shape can change. These two fields show only when **Clip size** is _Custom_; they stay hidden for the other sizes.
 
-            The defaults are 256 × 256 with the ratio locked. The **Aspect:** row has a **Lock ratio** button. Press it to lock the W to H ratio that the two fields have at that moment. While locked, the button shows **Locked** and is highlighted, and a change to one field sets the other field to keep the ratio. This works for drag and for typed values. Press the button again to unlock. The lock keeps its state when you switch to another size and back.
+            The default is 256 × 256 with the aspect ratio locked. Click the padlock to the right of **Width** and **Height** to edit the two values independently. Click again to lock the current ratio. While locked, dragging or typing in either field updates the other. The lock keeps its state when you switch size modes.
 
 4. Press **Arrange in Grid**.
 
@@ -47,14 +47,9 @@ The grid is always **centred in the composition**, both vertically and horizonta
 
 ## Status area
 
-The status area is at the bottom of the panel, under the button. It has a fixed size and shows **one line** of text, so the panel width and height never change when the message changes. Its background shows the kind of message:
+The blue status bar below **Arrange in Grid** shows a hint when the panel opens. After you press the button, the message starts with **Done**, **Warning** or **Error**. Hover over a shortened message to read the full text.
 
-- **Blue** — hint or start message.
-- **Green** — all clips were placed and there is nothing to note.
-- **Amber** — warning: the grid was made, but with notes (for example, the grid is larger than the composition, or some layers were skipped).
-- **Red** — error: nothing was changed.
-
-Error messages (red, one line):
+An **Error** means nothing changed. Possible messages include
 
 - `Open a composition first.`
 - `Only cameras, lights or nulls selected. Select clips.` — the selection has no video layers.
@@ -64,7 +59,7 @@ Error messages (red, one line):
 - `The gap is too large for this grid. Lower Gap.` — the cells would have no size.
 - `No layers placed.` — all selected layers were skipped. Notes follow on the same line.
 
-Warning messages (amber) show the result on the same line, then the notes:
+A **Warning** can show the placement result followed by notes such as
 
 - `Grid larger than comp.`
 - `Skipped N non-video.`
@@ -72,7 +67,7 @@ Warning messages (amber) show the result on the same line, then the notes:
 - `Keyframed, skipped: names.`
 - `Could not place: names.`
 
-If the whole text is longer than one line, it ends with `...`. Messages longer than that are rare. `Select the clips to arrange first.` shows in amber when nothing is selected.
+When nothing is selected, the warning reads `Select the clips to arrange first.`
 
 ## Order and other rules
 
