@@ -454,6 +454,7 @@
             if (code > 65535) i++;
             width += messageWidths[code - 32] || 12;
             if (width > limit) {
+                button.helpTip = message;
                 centeredText(button, message.slice(0, end) + "...", color, shortWidth + dots);
                 return;
             }
@@ -462,13 +463,14 @@
                 shortWidth = width;
             }
         }
+        button.helpTip = "";
         centeredText(button, message, color, width);
     }
 
     function setStatus(level, parts) {
         statusText = statusLabels[level] + " · " + parts.join(" ");
         resetAction();
-        applyButton.helpTip = statusText;
+        applyButton.helpTip = level === "success" ? statusText : "";
         if (level === "success") return;
 
         // Keep the native button and its click handler. Draw only the replacement label.

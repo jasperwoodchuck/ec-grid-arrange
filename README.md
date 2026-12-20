@@ -51,7 +51,7 @@ The grid is always **centred in the composition**, both vertically and horizonta
 
 ## Button messages
 
-An amber **Warning** or red **Error** replaces the **Arrange in Grid** label. Hover over the button for the full message or click it again to retry. Changing a setting or arranging successfully restores the label. After a successful arrangement, hover over the button for the placement summary.
+An amber **Warning** or red **Error** replaces the **Arrange in Grid** label. If the message ends in `...`, hover over the button to read the full message. Click again to retry. Changing a setting or arranging successfully restores the label. After a successful arrangement, hover over the button for the placement summary.
 
 An **Error** means nothing changed. Possible messages include
 
