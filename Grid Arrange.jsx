@@ -54,13 +54,18 @@
     // 10x steps. `perPixel` is the change per pixel of drag. `onChange(v)` runs when the
     // value changes. Returns an object with get() and set(v).
     function dragField(parent, name, value, min, max, perPixel, width, height, onChange) {
+        var supportsAuto = name === "cols" || name === "rows";
         var state = {
             value: value,
+            auto: false,
+            autoOnPress: false,
+            moved: false,
             min: min,
             max: max,
             perPixel: perPixel,
             dragging: false,
             x0: 0,
+            y0: 0,
             v0: 0,
             hover: false
         };
@@ -68,6 +73,13 @@
         field.preferredSize = [width, height];
         field.helpTip =
             "Drag left or right to change. Double-click to type a value. Hold Shift for 10x steps.";
+        if (supportsAuto) field.helpTip = "Click to toggle Auto. " + field.helpTip;
+        function toggleAuto() {
+            state.auto = !state.auto;
+        }
+        function displayValue() {
+            return state.auto ? "Auto" : String(state.value);
+        }
         function clamp(v) {
             v = Math.round(v);
             if (v < state.min) v = state.min;
@@ -77,7 +89,7 @@
         // Double-click: swap the drawn box for a text field with the current value.
         function enterEdit() {
             state.dragging = false;
-            edit.text = String(state.value);
+            edit.text = displayValue();
             field.visible = false;
             edit.visible = true;
             if (ui.layout) ui.layout.layout(true);
@@ -86,7 +98,10 @@
         function commitEdit() {
             var s = String(edit.text).replace(/^\s+|\s+$/g, "");
             var v = parseFloat(s);
-            if (s !== "" && isFinite(v)) {
+            if (supportsAuto && (s.toLowerCase() === "auto" || v === 0)) {
+                state.auto = true;
+            } else if (s !== "" && isFinite(v)) {
+                state.auto = false;
                 var nv = clamp(v);
                 if (nv !== state.value) {
                     state.value = nv;
@@ -98,30 +113,42 @@
             if (ui.layout) ui.layout.layout(true);
         }
         field.onDraw = function () {
-            drawControl(this, String(state.value), state.dragging, state.hover, true);
+            drawControl(this, displayValue(), state.dragging, state.hover, true);
         };
         field.addEventListener("mousedown", function (e) {
             if (e.button !== 0) return;
             e.preventDefault();
             if (e.detail >= 2) {
+                // Undo the first click of a double-click before opening the editor.
+                if (supportsAuto && !state.moved) state.auto = state.autoOnPress;
                 enterEdit();
                 return;
             }
             state.dragging = true;
+            state.autoOnPress = state.auto;
+            state.moved = false;
             state.x0 = e.clientX;
+            state.y0 = e.clientY;
             state.v0 = state.value;
         });
         field.addEventListener("mousemove", function (e) {
             if (!state.dragging) return;
+            if (Math.abs(e.clientX - state.x0) >= 4 || Math.abs(e.clientY - state.y0) >= 4) {
+                state.moved = true;
+            }
             var k = state.perPixel * (e.shiftKey ? 10 : 1);
             var v = clamp(state.v0 + (e.clientX - state.x0) * k);
             if (v !== state.value) {
+                state.moved = true;
+                state.auto = false;
                 state.value = v;
                 if (onChange) onChange(state.value);
             }
         });
         field.addEventListener("mouseup", function (e) {
-            if (e.button === 0) state.dragging = false;
+            if (e.button !== 0 || !state.dragging) return;
+            state.dragging = false;
+            if (supportsAuto && !state.moved) toggleAuto();
         });
         field.addEventListener("mouseover", function () {
             state.hover = true;
@@ -137,11 +164,13 @@
         edit.onChange = commitEdit;
         return {
             get: function () {
-                return state.value;
+                return state.auto ? 0 : state.value;
             },
             set: function (v) {
-                state.value = clamp(v);
-            }
+                state.auto = supportsAuto && v === 0;
+                if (!state.auto) state.value = clamp(v);
+            },
+            toggleAuto: supportsAuto ? toggleAuto : null
         };
     }
 
@@ -153,7 +182,12 @@
         row.spacing = 8;
         var lbl = row.add("statictext", undefined, label);
         lbl.preferredSize.width = LABEL_WIDTH;
-        return dragField(row, name, value, min, max, perPixel, 64, 28, onChange);
+        var field = dragField(row, name, value, min, max, perPixel, 64, 28, onChange);
+        if (field.toggleAuto) {
+            lbl.helpTip = "Click to toggle Auto.";
+            lbl.addEventListener("click", field.toggleAuto);
+        }
+        return field;
     }
 
     var sizeRow = ui.add("group");
@@ -169,8 +203,8 @@
     settings.alignChildren = ["fill", "top"];
     settings.spacing = 7;
     var colsField = dragRow(settings, "Columns", "cols", 3, 1, 20, 0.125);
-    var rowsField = dragRow(settings, "Rows", "rows", 2, 0, 20, 0.125);
-    settings.add("statictext", undefined, "0 rows = auto");
+    var rowsField = dragRow(settings, "Rows", "rows", 2, 1, 20, 0.125);
+    settings.add("statictext", undefined, "Click a count for Auto");
     var gapField = dragRow(settings, "Gap (px)", "gap", 20, 0, 1000, 0.5);
 
     // Size buttons: one is active at a time (0 Fit, 1 Stretched, 2 Original, 3 Custom).
@@ -343,34 +377,43 @@
         status.helpTip = text;
     }
 
-    // Auto rows use the selection when available.
+    // Zero means Auto. With both axes automatic, prefer a near-square grid.
+    function gridCounts(count) {
+        var cols = colsField.get();
+        var rows = rowsField.get();
+        if (!count) return [cols || 3, rows || 2];
+        if (!cols) cols = rows ? Math.ceil(count / rows) : Math.ceil(Math.sqrt(count));
+        if (!rows) rows = Math.ceil(count / cols);
+        return [cols, rows];
+    }
+
     function previewCounts() {
-        var c = colsField.get();
-        var r = rowsField.get();
-        if (r === 0) {
-            r = 2;
-            try {
-                var comp = app.project.activeItem;
-                if (comp instanceof CompItem && comp.selectedLayers.length > 0) {
-                    r = Math.max(1, Math.ceil(comp.selectedLayers.length / c));
-                }
-            } catch {}
+        if (colsField.get() && rowsField.get()) return gridCounts(0);
+        var comp = app.project.activeItem;
+        var count = 0;
+        if (comp instanceof CompItem) {
+            var selected = comp.selectedLayers;
+            var t = comp.time;
+            for (var i = 0; i < selected.length; i++) {
+                var layer = selected[i];
+                if (!isVideoLayer(layer)) continue;
+                // Only measure painted bounds when the layer has no frame size.
+                if ((layer.width > 0 && layer.height > 0) || layerBounds(layer, t)) count++;
+            }
         }
-        r = Math.max(1, Math.min(20, r));
-        return [c, r];
+        return gridCounts(count);
     }
 
     // Paint the preview: square cells centred in the preview, one for each column
     // and row. Reduce spacing in dense grids to keep cells legible.
     function drawPreview() {
         var counts = previewCounts();
-        var cols = counts[0];
-        var rows = counts[1];
+        var cols = Math.min(20, counts[0]);
+        var rows = Math.min(20, counts[1]);
         var g = this.graphics;
         var gap = Math.max(cols, rows) > 10 ? 2 : 4;
         var w = this.size.width;
         var h = this.size.height;
-        fillRect(g, 0, 0, w, h, INK);
         var cell = Math.floor(Math.min(
             (w - 20 - gap * (cols - 1)) / cols,
             (h - 20 - gap * (rows - 1)) / rows
@@ -391,6 +434,27 @@
     }
     preview.onDraw = drawPreview;
 
+    function isVideoLayer(layer) {
+        if (!layer.hasVideo) return false;
+        var matchName = "";
+        try {
+            matchName = String(layer.matchName || "");
+        } catch {}
+        return !/Camera|Light|Null/.test(matchName);
+    }
+
+    // Prefer painted bounds for text and shapes, falling back to the source frame.
+    function layerBounds(layer, t) {
+        try {
+            var rect = layer.sourceRectAtTime(t, false);
+            if (rect && rect.width > 0 && rect.height > 0) return rect;
+        } catch {}
+        if (layer.width > 0 && layer.height > 0) {
+            return { left: 0, top: 0, width: layer.width, height: layer.height };
+        }
+        return null;
+    }
+
     function arrange() {
         var comp = app.project.activeItem;
         if (!(comp instanceof CompItem)) {
@@ -403,8 +467,6 @@
             return;
         }
 
-        var cols = colsField.get();
-        var rowsIn = rowsField.get();
         var gap = gapField.get();
 
         // 0 = Fit, 1 = Stretched, 2 = Original, 3 = Custom.
@@ -422,16 +484,7 @@
         var skipped = 0;
         for (var i = 0; i < selected.length; i++) {
             var l = selected[i];
-            var mn = "";
-            try {
-                mn = String(l.matchName || "");
-            } catch {}
-            if (
-                !l.hasVideo ||
-                mn.indexOf("Camera") >= 0 ||
-                mn.indexOf("Light") >= 0 ||
-                mn.indexOf("Null") >= 0
-            ) {
+            if (!isVideoLayer(l)) {
                 skipped++;
                 continue;
             }
@@ -452,18 +505,8 @@
         var items = [];
         for (var j = 0; j < layers.length; j++) {
             var layer = layers[j];
-            // Bounds in source pixels. Clips return their full frame; text and shapes return
-            // the painted bounds, so the visible content is centred in the cell.
-            var b = null;
-            try {
-                b = layer.sourceRectAtTime(t, false);
-            } catch {}
-            if (!b || !(b.width > 0) || !(b.height > 0)) {
-                try {
-                    b = { left: 0, top: 0, width: layer.width, height: layer.height };
-                } catch {}
-            }
-            if (!b || !(b.width > 0) || !(b.height > 0)) {
+            var b = layerBounds(layer, t);
+            if (!b) {
                 noSize.push(layer.name);
                 continue;
             }
@@ -474,15 +517,18 @@
             return;
         }
 
-        var rows = rowsIn === 0 ? Math.ceil(items.length / cols) : rowsIn;
-        if (rowsIn === 0 && rows > 20) {
+        var counts = gridCounts(items.length);
+        var cols = counts[0];
+        var rows = counts[1];
+        if (items.length > 400) {
+            setStatus("error", ["Grid limit is 400 clips. Select fewer clips."]);
+            return;
+        }
+        if (cols > 20 || rows > 20) {
             setStatus("error", [
-                items.length +
-                    " layers need " +
-                    rows +
-                    " rows at " +
-                    cols +
-                    " column(s); max is 20."
+                cols > 20
+                    ? "More than 20 columns needed. Increase Rows or set it to Auto."
+                    : "More than 20 rows needed. Increase Columns or set it to Auto."
             ]);
             return;
         }
@@ -493,7 +539,7 @@
                     cols +
                     " × " +
                     rows +
-                    " cells. Raise Rows."
+                    " cells. Try Auto."
             ]);
             return;
         }

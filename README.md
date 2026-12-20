@@ -27,11 +27,15 @@ effectcraft-cli script "Grid Arrange.jsx" project.ecproj
 
 1. Open a composition.
 2. Select the clips (footage, solids, text, shapes or precomps) that you want to arrange.
-3. Set **Columns**, **Rows** and **Gap** beside the preview. The preview shows the grid shape using centred square cells. Set **Rows** to 0 for automatic rows. Preview spacing is schematic.
+3. Set **Columns**, **Rows** and **Gap** beside the preview. The square cells show the grid shape. Preview spacing is schematic.
 
-    Every number in the panel (Columns, Rows, Gap, Width and Height) is a drag field: press it and drag **right** to increase the value, or **left** to decrease it. Hold **Shift** while dragging for 10× bigger steps. Each value stops at its limit when it reaches it. **Double-click** a field to type a value instead: press Enter or click away to apply it. Text that is not a number is ignored, and the old value stays.
-    - **Columns** — number of cells per row (1 to 20).
-    - **Rows** — number of rows (0 to 20). Set `0` to use as many rows as needed: `ceil(layers / columns)`.
+    Click **Columns** or **Rows** once to switch that field to **Auto**. Click again to restore its previous number. Each field accepts 1 to 20 or **Auto**. You can also type `0` or `Auto`.
+
+    - With one field on **Auto**, the panel calculates how many columns or rows the selected clips need. For example, seven clips with two rows need four columns.
+    - With both fields on **Auto**, the panel chooses a near-square grid. Six clips use 3 × 2 and seven use 3 × 3.
+
+    Drag any number right to increase it or left to decrease it. Hold **Shift** for 10× bigger steps. **Double-click** a field to type a value, then press Enter or click away to apply it.
+
     - **Gap (px)** — space between the cells (0 to 1000). This is the only spacing control.
     - **Clip size** — a row of buttons; the active button is highlighted. It sets how the cells and the clips are sized. The default is _Original_:
         - _Fit_: all clips keep their own shape and share one scale. The grid (cells as large as the largest clip) is scaled to fit inside the composition. With clips of the same size, the visible gap between them is exactly **Gap** on both axes. If the clips have different shapes, each clip is centred in its cell, so it can have extra space on one axis.
@@ -54,8 +58,9 @@ An **Error** means nothing changed. Possible messages include
 - `Open a composition first.`
 - `Only cameras, lights or nulls selected. Select clips.` — the selection has no video layers.
 - `The selected layers have no size to arrange.`
-- `N layers need R rows at C column(s); max is 20.` — with Rows set to 0 (auto), the needed rows are more than 20. Raise Columns or select fewer layers.
-- `N layers do not fit in C × R cells. Raise Rows.` — the selection is more than Columns × Rows. Set Rows to 0 to use as many rows as needed.
+- `More than 20 columns needed.` or `More than 20 rows needed.` — increase the fixed dimension or set both fields to Auto.
+- `Grid limit is 400 clips. Select fewer clips.` — the largest grid is 20 × 20.
+- `N layers do not fit in C × R cells. Try Auto.` — the fixed grid is too small for the selection.
 - `The gap is too large for this grid. Lower Gap.` — the cells would have no size.
 - `No layers placed.` — all selected layers were skipped. Notes follow on the same line.
 
@@ -74,7 +79,7 @@ When nothing is selected, the warning reads `Select the clips to arrange first.`
 - Cells fill **row by row**, left to right, top to bottom.
 - Layer order follows the timeline: the **topmost selected layer** goes to the first cell (top left).
 - Cameras, lights and nulls are skipped and counted in the status area.
-- If the selected layers are more than `Columns × Rows`, nothing changes and an error in the status area asks you to raise Rows or set Rows to 0.
+- If the grid cannot hold all the clips, the panel leaves the layers unchanged.
 - Rotation, opacity, audio and keyframes are not changed. If a layer's Anchor Point, Position or Scale already has keyframes, the panel skips that layer (a message names it), because those properties need keyframe edits.
 - The whole layout is **one undo step**: Edit ▸ Undo (Ctrl/Cmd+Z).
 
